@@ -55,6 +55,9 @@ public class LocationService(ILocationRepository repository) : ILocationService
         if (!AuthorizationHelper.HasPermission(user, PermissionsConstants.Location.View))
             throw new UnauthorizedAccessException("You do not have permission to view locations.");
 
+        if (departmentId <= 0)
+            throw new ArgumentException("The department ID provided is invalid.", nameof(departmentId));
+
         var items = await repository.GetLocationsByDepartmentIdAsync(departmentId, cancellationToken);
         return items;
     }

@@ -27,20 +27,34 @@
     {
         if (firstRender && !_initialized)
         {
-            var result = await localStorage.GetAsync<string>("currentTheme");
-            if (result.Success && !string.IsNullOrEmpty(result.Value))
-            {
-                currentTheme = result.Value;
-                StateHasChanged();
-            }
             _initialized = true;
+            try
+            {
+                var result = await localStorage.GetAsync<string>("currentTheme");
+                if (result.Success && !string.IsNullOrEmpty(result.Value))
+                {
+                    currentTheme = result.Value;
+                    StateHasChanged();
+                }
+            }
+            catch
+            {
+                // Ignore ProtectedLocalStorage errors (e.g., corrupted data or disconnected circuit)
+            }
         }
     }
 
     private async Task SetTheme(string theme)
     {
         currentTheme = $"theme-{theme}";
-        await localStorage.SetAsync("currentTheme", currentTheme);
+        try
+        {
+            await localStorage.SetAsync("currentTheme", currentTheme);
+        }
+        catch
+        {
+            // Ignore ProtectedLocalStorage errors
+        }
         StateHasChanged();
     }
 }

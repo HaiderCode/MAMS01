@@ -1,7 +1,14 @@
 @* Home.razor *@
 @page "/"
 
+@using System.Net.NetworkInformation
+@using System.Net.Sockets
+
 @inject AuthenticationStateProvider AuthStateProvider
+@inject IConcurrentSessionService SessionService
+@inject IUserService UserService
+@inject IConfiguration Configuration
+@inject NavigationManager Nav
 
 <PageTitle>Home</PageTitle>
 
@@ -17,28 +24,69 @@
             {
                 <h1 class="mb-3">Welcome, @fullName!</h1>
                 <p class="text-success">Medical Assets Management System</p>
-                <p class="text-success text-muted">Version 01 - Build 02</p>
+                <p class="text-muted">MAMS01 — Version 1.0.2</p>
 
-              @*   <h4>Your Roles:</h4>
-                <ul>
-                    @foreach (var role in roles)
-                    {
-                        <li>@role</li>
-                    }
-                </ul>
+                <div class="mt-4 d-flex gap-2 flex-wrap">
+                    <a class="btn btn-primary" href="/user/dashboard">
+                        <i class="bi bi-speedometer2 me-2"></i>
+                        Open Dashboard
+                    </a>
+                </div>
 
-                <h4>Your Claims:</h4>
-                <ul>
-                    @foreach (var claim in claims)
-                    {
-                        <li>@claim.Type: @claim.Value</li>
-                    }
-                </ul> *@
+                <div class="card shadow-sm mt-4" style="max-width: 640px;">
+                    <div class="card-header bg-light">
+                        <h5 class="mb-0"><i class="bi bi-hdd-network me-2"></i>Multi-User LAN &amp; License Status</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3 mb-3">
+                            <div class="col-sm-6">
+                                <div class="p-3 border rounded bg-light">
+                                    <div class="small text-muted">Active Sessions</div>
+                                    <div class="fs-5 fw-bold">@SessionService.ActiveSessionCount / @SessionService.MaxConcurrentSessions</div>
+                                </div>
+                            </div>
+                            <div class="col-sm-6">
+                                <div class="p-3 border rounded bg-light">
+                                    <div class="small text-muted">Active Accounts</div>
+                                    <div class="fs-5 fw-bold">@(activeUsers.HasValue ? $"{activeUsers.Value} / {maxUsers}" : $"N/A / {maxUsers}")</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="small text-muted mb-1">Local Network (LAN) Access URL(s)</div>
+                            @if (!enableLanAccess)
+                            {
+                                <span class="text-muted">LAN access is disabled (localhost only).</span>
+                            }
+                            else if (lanUrls.Count == 0)
+                            {
+                                <span class="text-muted">No active LAN IPv4 address detected.</span>
+                            }
+                            else
+                            {
+                                <ul class="list-unstyled mb-0">
+                                    @foreach (var url in lanUrls)
+                                    {
+                                        <li><code>@url</code></li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    </div>
+                </div>
             }
             else
             {
                 <h1 class="mb-3">Welcome, Guest</h1>
                 <p class="text-danger">You are not authorized. Please log in.</p>
+
+                <div class="mt-4">
+                    <a class="btn btn-primary" href="/login">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>
+                        Login
+                    </a>
+                </div>
             }
         </div>
     </div>
@@ -48,8 +96,10 @@
     private bool isLoading = true;
     private bool isAuthenticated = false;
     private string fullName = string.Empty;
-    private List<string> roles = new();
-    private List<System.Security.Claims.Claim> claims = new();
+    private int? activeUsers;
+    private int maxUsers = MamsLimitsConstants.DefaultMaxActiveUsers;
+    private bool enableLanAccess = true;
+    private List<string> lanUrls = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -63,14 +113,37 @@
             // Full name: prefer "name" claim, fallback to Identity.Name
             fullName = user.FindFirst("name")?.Value ?? user.Identity?.Name ?? "Unknown";
 
-            // Roles
-            roles = user.Claims
-                        .Where(c => c.Type == System.Security.Claims.ClaimTypes.Role)
-                        .Select(c => c.Value)
-                        .ToList();
+            var configuredMaxUsers = Configuration.GetValue<int?>("MamsSettings:MaxActiveUsers")
+                ?? MamsLimitsConstants.DefaultMaxActiveUsers;
+            maxUsers = Math.Clamp(configuredMaxUsers, 1, MamsLimitsConstants.DefaultMaxActiveUsers);
+            enableLanAccess = Configuration.GetValue<bool?>("MamsSettings:EnableLanAccess") ?? true;
 
-            // All claims
-            claims = user.Claims.ToList();
+            try
+            {
+                activeUsers = await UserService.GetActiveUserCountAsync(user);
+            }
+            catch
+            {
+                activeUsers = null;
+            }
+
+            if (enableLanAccess)
+            {
+                var baseUri = new Uri(Nav.BaseUri);
+                var port = baseUri.Port > 0
+                    ? baseUri.Port
+                    : (Configuration.GetValue<int?>("MamsSettings:LanPort") ?? MamsLimitsConstants.DefaultLanPort);
+
+                lanUrls = NetworkInterface.GetAllNetworkInterfaces()
+                    .Where(ni => ni.OperationalStatus == OperationalStatus.Up
+                              && ni.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                    .SelectMany(ni => ni.GetIPProperties().UnicastAddresses)
+                    .Where(ua => ua.Address.AddressFamily == AddressFamily.InterNetwork
+                              && !System.Net.IPAddress.IsLoopback(ua.Address))
+                    .Select(ua => $"{baseUri.Scheme}://{ua.Address}:{port}")
+                    .Distinct()
+                    .ToList();
+            }
         }
 
         isLoading = false;

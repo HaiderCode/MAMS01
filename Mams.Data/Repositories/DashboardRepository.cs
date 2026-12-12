@@ -105,9 +105,9 @@ public class DashboardRepository(IDbContextFactory<MamsDbContext> contextFactory
     private static DashboardReadDto MapToDto(DashboardEntity entity) => new()
     {
         Id = entity.Id,
-        Category = FormatTextHelper.ToTitleCase(entity.Category),
-        Label = FormatTextHelper.ToTitleCase(entity.Label),
-        Action = FormatTextHelper.ToTitleCase(entity.Action),
+        Category = entity.Category,
+        Label = entity.Label,
+        Action = entity.Action,
         Enabled = entity.Enabled,
         Icon = FormatTextHelper.NormalizeRequired(entity.Icon),
         Route = FormatTextHelper.NormalizeRequired(entity.Route),

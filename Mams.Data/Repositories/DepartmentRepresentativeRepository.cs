@@ -18,7 +18,7 @@ public class DepartmentRepresentativeRepository(IDbContextFactory<MamsDbContext>
 {
     public async Task<List<DepartmentRepresentativeReadDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entities = await db.DepartmentRepresentatives
             .AsNoTracking()
             .OrderBy(dr => dr.FullName)
@@ -29,7 +29,7 @@ public class DepartmentRepresentativeRepository(IDbContextFactory<MamsDbContext>
 
     public async Task<DepartmentRepresentativeReadDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entity = await db.DepartmentRepresentatives
             .AsNoTracking()
             .SingleOrDefaultAsync(d => d.Id == id, cancellationToken);
@@ -39,7 +39,7 @@ public class DepartmentRepresentativeRepository(IDbContextFactory<MamsDbContext>
 
     public async Task<DepartmentRepresentativeReadDto?> UpdateAsync(DepartmentRepresentativeUpdateDto dto, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var existing = await db.DepartmentRepresentatives.FindAsync([dto.Id], cancellationToken);
         if (existing is null) return null;
         // Uniqueness check.
@@ -61,7 +61,7 @@ public class DepartmentRepresentativeRepository(IDbContextFactory<MamsDbContext>
 
     public async Task<DepartmentRepresentativeReadDto> AddAsync(DepartmentRepresentativeCreateDto dto, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
 
         // Uniqueness check.
         await UniquenessHelper.EnsureUniqueAsync(
@@ -78,7 +78,7 @@ public class DepartmentRepresentativeRepository(IDbContextFactory<MamsDbContext>
 
     public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entity = await db.DepartmentRepresentatives.FindAsync([id], cancellationToken);
         if (entity is null) return false;
 

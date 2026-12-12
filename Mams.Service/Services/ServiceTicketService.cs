@@ -82,13 +82,22 @@ public class ServiceTicketService(IServiceTicketRepository repository) : IServic
         if (!ValidationDtoHelper.ValidateDto(updatedDto, out var results))
             throw new ValidationException(string.Join("; ", results.Select(r => r.ErrorMessage ?? "Invalid")));
 
-        var userId = AuthorizationHelper.GetUserId(user);
+        var userId = AuthorizationHelper.GetUserId(user)
+            ?? throw new UnauthorizedAccessException("You do not have permission to edit this service ticket.");
 
-        if (AuthorizationHelper.IsInRole(user, RolesConstants.User) && (updatedDto.AssignedUserOneId != userId || updatedDto.AssignedUserTwoId != userId))
+        var existing = await repository.GetByIdAsync(updatedDto.Id, cancellationToken)
+            ?? throw new InvalidOperationException("The specified service ticket could not be found.");
+
+        if (AuthorizationHelper.IsInRole(user, RolesConstants.User) &&
+            existing.CreatedUserId != userId &&
+            existing.AssignedUserOneId != userId &&
+            existing.AssignedUserTwoId != userId)
+        {
             throw new UnauthorizedAccessException("You do not have permission to edit this service ticket.");
+        }
 
-        // Set default values for update service ticket in case passby the UI
-        updatedDto.LastUpdatedAt ??= DateTime.UtcNow;
+        // Always update timestamp on edit
+        updatedDto.LastUpdatedAt = DateTime.UtcNow;
 
         var updated = await repository.UpdateAsync(updatedDto, cancellationToken);
         return updated is null ? throw new InvalidOperationException("The specified service ticket could not be edit.") : updated;

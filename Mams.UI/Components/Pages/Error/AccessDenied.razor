@@ -5,8 +5,7 @@
 @inject NavigationManager Nav
 @inject ILogger<AccessDenied> Logger
 @inject AuthenticationStateProvider AuthStateProvider
-
-@implements IDisposable
+@inject IJSRuntime JS
 
 <div class="access-denied-container container py-5" role="main" aria-labelledby="accessDeniedTitle">
     <div class="row justify-content-center">
@@ -29,9 +28,8 @@
                     <div class="mb-4">
                         <p class="small text-muted mb-1">What you can do</p>
                         <div class="d-flex gap-2 justify-content-center flex-wrap">
-                            <button class="btn btn-outline-primary" @onclick="GoBack">Go back</button>
-                            <button class="btn btn-primary" @onclick="RequestAccess">Request access</button>
-                            <button class="btn btn-link" @onclick="GoHome">Return home</button>
+                            <button type="button" class="btn btn-outline-primary" @onclick="GoBack">Go back</button>
+                            <button type="button" class="btn btn-primary" @onclick="GoHome">Return home</button>
                         </div>
                     </div>
 
@@ -43,29 +41,20 @@
                     </div>
                 </div>
             </div>
-
-            <div class="text-center mt-3">
-                <a class="text-muted small" href="/privacy">Privacy policy</a>
-                <span class="mx-2">•</span>
-                <a class="text-muted small" href="/help">Help</a>
-            </div>
         </div>
     </div>
 </div>
 
 @code {
-    private string ReferenceCode = Guid.NewGuid().ToString("N").Substring(0, 8);
-    private CancellationTokenSource? _cts;
+    private string ReferenceCode = Guid.NewGuid().ToString("N")[..8];
 
     protected override async Task OnInitializedAsync()
     {
-        _cts = new CancellationTokenSource();
         try
         {
             var authState = await AuthStateProvider.GetAuthenticationStateAsync();
             var user = authState.User?.Identity?.Name ?? "anonymous";
             Logger.LogWarning("Access denied page shown. user={User} reference={Ref}", user, ReferenceCode);
-            // Optionally record telemetry or audit event here
         }
         catch (Exception ex)
         {
@@ -73,24 +62,17 @@
         }
     }
 
-    private void GoBack()
+    private async Task GoBack()
     {
-        Nav.NavigateTo(Nav.Uri, forceLoad: false); // attempt to re-navigate; fallback below
-                                                   // fallback: navigate to previous page if available
-        Nav.NavigateTo("/", true);
+        try
+        {
+            await JS.InvokeVoidAsync("history.back");
+        }
+        catch
+        {
+            Nav.NavigateTo("/");
+        }
     }
 
     private void GoHome() => Nav.NavigateTo("/");
-
-    private void RequestAccess()
-    {
-        // Open a support request page or mailto link. Keep it simple and safe.
-        Nav.NavigateTo($"/support/request-access?ref={ReferenceCode}");
-    }
-
-    public void Dispose()
-    {
-        _cts?.Cancel();
-        _cts?.Dispose();
-    }
 }

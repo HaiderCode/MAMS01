@@ -4,21 +4,19 @@
 
 @attribute [Authorize(Roles = RolesConstants.Admin + "," + RolesConstants.Superuser)]
 
-@using System.Globalization
 @using Mams.Core.Dtos
 @using System.Security.Claims
 @using Mams.Core.Helpers
 
 @inject AuthenticationStateProvider AuthStateProvider
-@inject NavigationManager Nav
 @inject IDashboardService DashboardService
 
-<PageTitle>Dashboard Cards Management - @ToTitle(NormalizedMode) Mode</PageTitle>
+<PageTitle>Dashboard Cards Management - @FormatTextHelper.ToTitleCase(NormalizedMode) Mode</PageTitle>
 
 <div class="container mt-5">
     <div class="row">
         <div class="col-12">
-            <h2>Dashboard Cards Management - @ToTitle(NormalizedMode) Mode</h2>
+            <h2>Dashboard Cards Management - @FormatTextHelper.ToTitleCase(NormalizedMode) Mode</h2>
             <hr />
         </div>
     </div>
@@ -45,28 +43,29 @@
     @if (dashCards is not null && dashCards.Any())
     {
         <div class="row justify-content-center">
-            <div class="col-12 col-md-8">
+            <div class="col-12 col-md-10">
                 <table class="table table-bordered mb-4">
-                    <tbody>
+                    <thead>
                         <tr>
-                            <th scope="row">Category</th>
-                            <th scope="row">Label</th>
-                            <th scope="row">Action</th>
-                            <th scope="row">Enabled</th>
-                            <th scope="row">Route</th>
-                            <th scope="row">Owner Permission</th>
-                            <th>@(ToTitle(NormalizedMode))?</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Label</th>
+                            <th scope="col">Action</th>
+                            <th scope="col">Enabled</th>
+                            <th scope="col">Route</th>
+                            <th scope="col">Owner Permission</th>
+                            <th scope="col">@(FormatTextHelper.ToTitleCase(NormalizedMode))</th>
                         </tr>
-
+                    </thead>
+                    <tbody>
                         @foreach (var card in dashCards)
                         {
                             <tr>
-                                <td>@ToTitle(card.Category)</td>
-                                <td>@ToTitle(card.Label)</td>
-                                <td>@ToTitle(card.Action)</td>
+                                <td>@FormatTextHelper.ToTitleCase(card.Category)</td>
+                                <td>@FormatTextHelper.ToTitleCase(card.Label)</td>
+                                <td>@FormatTextHelper.ToTitleCase(card.Action)</td>
                                 <td>@(card.Enabled ? "Active" : "Disabled")</td>
-                                <td>@ToTitle(card.Route)</td>
-                                <td>@ToTitle(card.OwnerPermission)</td>
+                                <td><code>@card.Route</code></td>
+                                <td>@FormatTextHelper.ToTitleCase(card.OwnerPermission)</td>
 
 
                                 @* ---Buttons--- *@
@@ -104,8 +103,9 @@
     private bool actionIsEdit => NormalizedMode == "edit";
     private bool actionIsDelete => NormalizedMode == "delete";
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
+        errorMessage = null;
         try
         {
             user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
@@ -120,14 +120,8 @@
         }
         catch (Exception ex)
         {
+            dashCards = null;
             errorMessage = $"Error loading dashboard cards: {ErrorMessageHelper.GetFriendlyMessage(ex)}";
         }
     }
-
-    private static string ToTitle(string? value) =>
-           CultureInfo.CurrentCulture.TextInfo.ToTitleCase(value?.Trim()
-           .Replace("-", " ")
-           .Replace("_", " ")
-           .Replace(".", " ")
-           ?? "");
 }

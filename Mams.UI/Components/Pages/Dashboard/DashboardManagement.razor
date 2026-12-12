@@ -12,6 +12,7 @@
 @inject IBootstrapIconService IconService
 
 @using System.Security.Claims
+@using Mams.Core.Helpers
 
 @attribute [Authorize(Roles = RolesConstants.Admin + "," + RolesConstants.Superuser)]
 
@@ -20,7 +21,7 @@
 <div class="container-fluid mt-5">
     <div class="row justify-content-center">
         <div class="col-12 col-md-8 col-lg-6">
-            <h3 class="fw-bold @textStyle mb-3">@ToTitle(Mode) Dashboard</h3>
+            <h3 class="fw-bold @textStyle mb-3">@FormatTextHelper.ToTitleCase(Mode) Dashboard</h3>
 
             @if (!string.IsNullOrEmpty(errorMessage))
             {
@@ -32,9 +33,9 @@
                 if (NormalizedMode is "delete" && dashboardCard is DashboardUpdateDto deleteDto)
                 {
                     <div class="alert alert-warning">
-                        <p><strong>Category:</strong> @ToTitle(deleteDto.Category)</p>
-                        <p><strong>Label:</strong> @ToTitle(deleteDto.Label)</p>
-                        <p><strong>Action:</strong> @ToTitle(deleteDto.Action)</p>
+                        <p><strong>Category:</strong> @FormatTextHelper.ToTitleCase(deleteDto.Category)</p>
+                        <p><strong>Label:</strong> @FormatTextHelper.ToTitleCase(deleteDto.Label)</p>
+                        <p><strong>Action:</strong> @FormatTextHelper.ToTitleCase(deleteDto.Action)</p>
                         @if (deleteDto.Enabled)
                         {
                             <p><strong>Status:</strong> Enabled</p>
@@ -45,8 +46,8 @@
                         }
 
                         <p><strong>Icon:</strong> <i class="@deleteDto.Icon"></i></p>
-                        <p><strong>Route:</strong> @ToTitle(deleteDto.Route)</p>
-                        <p><strong>Owner Permission:</strong> @ToTitle(deleteDto.OwnerPermission)</p>
+                        <p><strong>Route:</strong> <code>@deleteDto.Route</code></p>
+                        <p><strong>Owner Permission:</strong> @FormatTextHelper.ToTitleCase(deleteDto.OwnerPermission)</p>
                         <p>Are you sure you want to delete this dashboard card?</p>
                     </div>
 
@@ -67,7 +68,7 @@
                                 <option value="">-- Select category --</option>
                                 @foreach (string category in Categories)
                                 {
-                                    <option value="@category">@ToTitle(category)</option>
+                                    <option value="@category">@FormatTextHelper.ToTitleCase(category)</option>
                                 }
                             </InputSelect>
                             <ValidationMessage For="@(() => dashboardCard.Category)" />
@@ -79,7 +80,7 @@
                                 <option value="">-- Select label --</option>
                                 @foreach (string label in FilteredLabels)
                                 {
-                                    <option value="@label">@ToTitle(label)</option>
+                                    <option value="@label">@FormatTextHelper.ToTitleCase(label)</option>
                                 }
                             </InputSelect>
                             <ValidationMessage For="@(() => dashboardCard.Label)" />
@@ -91,7 +92,7 @@
                                 <option value="">-- Select action --</option>
                                 @foreach (string action in FilteredActions)
                                 {
-                                    <option value="@action">@ToTitle(action)</option>
+                                    <option value="@action">@FormatTextHelper.ToTitleCase(action)</option>
                                 }
                             </InputSelect>
                             <ValidationMessage For="@(() => dashboardCard.Action)" />
@@ -100,7 +101,7 @@
                         <div class="mb-3">
                             <label for="enabled" class="form-check-label">Enabled</label>
                             <InputCheckbox id="enabled" class="form-check-input" @bind-Value="dashboardCard.Enabled"></InputCheckbox>
-                            <ValidationMessage For="@(() => dashboardCard.Action)" />
+                            <ValidationMessage For="@(() => dashboardCard.Enabled)" />
                         </div>
 
                         <div class="mb-3">
@@ -117,7 +118,7 @@
                                     <i class="@dashboardCard.Icon"></i>
                                 </span>
                             </div>
-                            <button class="btn btn-sm btn-outline-secondary mt-2" @onclick="LoadMoreIcons">Load more icons</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary mt-2" @onclick="LoadMoreIcons">Load more icons</button>
                             <ValidationMessage For="@(() => dashboardCard.Icon)" />
                         </div>
 
@@ -132,7 +133,7 @@
                             <input type="text"
                                    id="ownerPermission"
                                    class="form-control"
-                                   value="@ToTitle(dashboardCard.OwnerPermission)"
+                                   value="@FormatTextHelper.ToTitleCase(dashboardCard.OwnerPermission)"
                                    readonly />
 
                             <ValidationMessage For="@(() => dashboardCard.OwnerPermission)" />
@@ -235,6 +236,15 @@
         {
             var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
 
+            if (NormalizedMode is "create" && !user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Dashboard.Create))
+                throw new UnauthorizedAccessException("You do not have permission to create dashboard cards.");
+
+            if (NormalizedMode is "edit" && !user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Dashboard.Edit))
+                throw new UnauthorizedAccessException("You do not have permission to edit dashboard cards.");
+
+            if (NormalizedMode is "delete" && !user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Dashboard.Delete))
+                throw new UnauthorizedAccessException("You do not have permission to delete dashboard cards.");
+
             if (NormalizedMode is "create")
             {
                 dashboardCard = new DashboardCreateDto
@@ -264,12 +274,21 @@
                 };
             }
             editContext = new EditContext(dashboardCard);
-            await LoadMoreIcons();
+
+            if (NormalizedMode is not "delete")
+            {
+                await LoadMoreIcons();
+                if (!string.IsNullOrWhiteSpace(dashboardCard.Icon) && !BootstrapIcons.Contains(dashboardCard.Icon))
+                {
+                    BootstrapIcons.Insert(0, dashboardCard.Icon);
+                }
+            }
+
             UpdateOwnerPermission();
         }
         catch (Exception ex)
         {
-            errorMessage = $"Error initializing form: {ex.Message}";
+            errorMessage = $"Error initializing form: {ErrorMessageHelper.GetFriendlyMessage(ex)}";
         }
     }
 
@@ -325,24 +344,6 @@
             : null;
     }
 
-    private void OnCategoryChanged(ChangeEventArgs e)
-    {
-        dashboardCard.Category = e.Value?.ToString() ?? string.Empty;
-        UpdateOwnerPermission();
-    }
-
-    private void OnLabelChanged(ChangeEventArgs e)
-    {
-        dashboardCard.Label = e.Value?.ToString() ?? string.Empty;
-        UpdateOwnerPermission();
-    }
-
-    private void OnActionChanged(ChangeEventArgs e)
-    {
-        dashboardCard.Action = e.Value?.ToString() ?? string.Empty;
-        UpdateOwnerPermission();
-    }
-
     private void UpdateOwnerPermission()
     {
         if (!string.IsNullOrWhiteSpace(dashboardCard.Category) &&
@@ -358,13 +359,21 @@
         }
     }
 
-
     private async Task LoadMoreIcons()
     {
         try
         {
             var chunk = await IconService.GetIconsChunkAsync(loadedCount, chunkSize);
-            BootstrapIcons.AddRange(chunk);
+            foreach (var rawIcon in chunk)
+            {
+                var fullIcon = rawIcon.StartsWith("bi ", StringComparison.OrdinalIgnoreCase)
+                    ? rawIcon
+                    : $"bi {rawIcon}";
+                if (!BootstrapIcons.Contains(fullIcon))
+                {
+                    BootstrapIcons.Add(fullIcon);
+                }
+            }
             loadedCount += chunkSize;
         }
         catch (Exception ex)
@@ -372,14 +381,4 @@
             errorMessage = $"Failed to load icons: {ex.Message}";
         }
     }
-
-
-    private string ToTitle(string? input) =>
-      string.IsNullOrWhiteSpace(input)
-      ? string.Empty
-      : CultureInfo.CurrentCulture.TextInfo.ToTitleCase(input
-                                                            .Replace("-", " ")
-                                                            .Replace("_", " "))
-                                                            .Replace(".", " ")
-                                                            .Trim();
 }

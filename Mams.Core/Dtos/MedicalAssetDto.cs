@@ -1,7 +1,5 @@
 ﻿// MedicalAssetDto.cs
 
-using Microsoft.EntityFrameworkCore.Internal;
-
 using System.ComponentModel.DataAnnotations;
 
 namespace Mams.Core.Dtos;
@@ -93,7 +91,7 @@ public record MedicalAssetBaseDto : IValidatableObject
         if (ManufacturerDate > PurchaseDate)
         {
             yield return new ValidationResult("Manufacturer Date cannot be later than Purchase Date.",
-               [nameof(InstallationDate)]);
+               [nameof(ManufacturerDate)]);
         }
         if (InstallationDate < PurchaseDate)
         {
@@ -107,7 +105,7 @@ public record MedicalAssetBaseDto : IValidatableObject
         }
 
         if (PurchaseCost < 0m)
-            yield return new ValidationResult("Purchase Cost must not be nagative.", [nameof(PurchaseCost)]);
+            yield return new ValidationResult("Purchase Cost must not be negative.", [nameof(PurchaseCost)]);
     }
 }
 

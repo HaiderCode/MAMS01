@@ -1,5 +1,7 @@
 // Program.cs (Mams.UI)
 
+using System.Security.Claims;
+
 using Mams.Core.Constants;
 using Mams.Data;
 using Mams.Data.IRepositories;
@@ -9,7 +11,9 @@ using Mams.Service.Interfaces;
 using Mams.Service.Services;
 using Mams.UI.Components;
 
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mams.UI;
@@ -21,17 +25,57 @@ public static class Program
 {
     public static void Main(string[] args)
     {
-        var builder = WebApplication.CreateBuilder(args);
+        BuildMamsApp(args).Run();
+    }
+
+    /// <summary>
+    /// Builds and configures the MAMS web application for either standalone web hosting or the desktop shell.
+    /// </summary>
+    public static WebApplication BuildMamsApp(string[] args, string? baseDirectoryOverride = null)
+    {
+        var builder = string.IsNullOrWhiteSpace(baseDirectoryOverride)
+            ? WebApplication.CreateBuilder(args)
+            : WebApplication.CreateBuilder(new WebApplicationOptions
+            {
+                Args = args,
+                ContentRootPath = Path.GetFullPath(baseDirectoryOverride)
+            });
+
+        var baseDir = string.IsNullOrWhiteSpace(baseDirectoryOverride)
+            ? builder.Environment.ContentRootPath
+            : Path.GetFullPath(baseDirectoryOverride);
 
         // Blazor + Razor Components
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents();
 
-        // Controllers (API endpoints for Auth, etc.)
-        builder.Services.AddControllers();
+        // Controllers (API endpoints for Auth, etc. with antiforgery filter support)
+        builder.Services.AddControllersWithViews();
 
+        var rawConnectionString = builder.Configuration.GetConnectionString("MamsDbConnection");
+        if (string.IsNullOrWhiteSpace(rawConnectionString) ||
+            rawConnectionString.Equals("Your Connection String", StringComparison.OrdinalIgnoreCase))
+        {
+            rawConnectionString = "Data Source=Data/mams.db;Foreign Keys=True;Default Timeout=5;Pooling=True";
+        }
+
+        var sqliteBuilder = new SqliteConnectionStringBuilder(rawConnectionString);
+        if (!string.IsNullOrWhiteSpace(sqliteBuilder.DataSource) &&
+            !sqliteBuilder.DataSource.Equals(":memory:", StringComparison.OrdinalIgnoreCase) &&
+            !Path.IsPathRooted(sqliteBuilder.DataSource))
+        {
+            sqliteBuilder.DataSource = Path.GetFullPath(Path.Combine(baseDir, sqliteBuilder.DataSource));
+        }
+
+        var dbDirectory = Path.GetDirectoryName(sqliteBuilder.DataSource);
+        if (!string.IsNullOrWhiteSpace(dbDirectory))
+        {
+            Directory.CreateDirectory(dbDirectory);
+        }
+
+        var resolvedConnectionString = sqliteBuilder.ToString();
         builder.Services.AddDbContextFactory<MamsDbContext>(options =>
-            options.UseSqlServer(builder.Configuration.GetConnectionString("MamsDbConnection")));
+            options.UseSqlite(resolvedConnectionString));
 
         // Hosted services (startup tasks)
         builder.Services.AddHostedService<DatabaseInitializerService>();
@@ -43,7 +87,7 @@ public static class Program
             options.Cookie.SameSite = SameSiteMode.Lax;
         });
 
-        // Authentication & Authorization (cookie-based)
+        // Authentication & Authorization (cookie-based + concurrent session enforcement)
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
             {
@@ -54,8 +98,43 @@ public static class Program
                 options.ExpireTimeSpan = TimeSpan.FromMinutes(60);
                 options.SlidingExpiration = true;
                 options.Cookie.SameSite = SameSiteMode.Lax;
-                // For local development you may set SecurePolicy based on environment.
-                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                options.Events = new CookieAuthenticationEvents
+                {
+                    OnValidatePrincipal = async context =>
+                    {
+                        var sessionId = context.Principal?.FindFirstValue(ClaimTypesConstants.SessionId);
+                        if (string.IsNullOrWhiteSpace(sessionId))
+                        {
+                            context.RejectPrincipal();
+                            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                            return;
+                        }
+
+                        var sessionService = context.HttpContext.RequestServices
+                            .GetRequiredService<IConcurrentSessionService>();
+                        var expiresUtc = context.Properties.ExpiresUtc
+                            ?? DateTimeOffset.UtcNow.Add(options.ExpireTimeSpan);
+
+                        if (!sessionService.ValidateAndRefreshSession(sessionId, expiresUtc))
+                        {
+                            context.RejectPrincipal();
+                            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                        }
+                    },
+                    OnSigningOut = context =>
+                    {
+                        var sessionId = context.HttpContext.User?.FindFirstValue(ClaimTypesConstants.SessionId);
+                        if (!string.IsNullOrWhiteSpace(sessionId))
+                        {
+                            var sessionService = context.HttpContext.RequestServices
+                                .GetRequiredService<IConcurrentSessionService>();
+                            sessionService.RemoveSession(sessionId);
+                        }
+
+                        return Task.CompletedTask;
+                    }
+                };
             });
 
         // Authorization policies (permissions)
@@ -70,6 +149,7 @@ public static class Program
 
         // Application Services
         builder.Services.AddHttpContextAccessor();
+        builder.Services.AddSingleton<IConcurrentSessionService, ConcurrentSessionService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
         builder.Services.AddHttpClient<IBootstrapIconService, BootstrapIconService>();
         builder.Services.AddScoped<IDashboardService, DashboardService>();
@@ -90,6 +170,27 @@ public static class Program
         builder.Services.AddScoped<IMedicalAssetRepository, MedicalAssetRepository>();
         builder.Services.AddScoped<IServiceTicketRepository, ServiceTicketRepository>();
 
+        var configuredUrls = builder.Configuration[WebHostDefaults.ServerUrlsKey]
+            ?? builder.Configuration["urls"];
+
+        if (string.IsNullOrWhiteSpace(configuredUrls))
+        {
+            bool enableLanAccess = builder.Configuration.GetValue("MamsSettings:EnableLanAccess", true);
+            int lanPort = builder.Configuration.GetValue("MamsSettings:LanPort", MamsLimitsConstants.DefaultLanPort);
+            if (lanPort is <= 0 or > 65535)
+            {
+                lanPort = MamsLimitsConstants.DefaultLanPort;
+            }
+
+            configuredUrls = enableLanAccess
+                ? $"http://0.0.0.0:{lanPort}"
+                : $"http://127.0.0.1:{lanPort}";
+            builder.WebHost.UseUrls(configuredUrls);
+        }
+
+        var isHttpOnly = !string.IsNullOrWhiteSpace(configuredUrls) &&
+            configuredUrls.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .All(url => url.StartsWith("http://", StringComparison.OrdinalIgnoreCase));
 
         var app = builder.Build();
 
@@ -97,11 +198,17 @@ public static class Program
         if (!app.Environment.IsDevelopment())
         {
             app.UseExceptionHandler("/Error", createScopeForErrors: true);
-            app.UseHsts();
+            if (!isHttpOnly)
+            {
+                app.UseHsts();
+            }
         }
 
         app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-        app.UseHttpsRedirection();
+        if (!isHttpOnly)
+        {
+            app.UseHttpsRedirection();
+        }
 
         // Authentication + Authorization
         app.UseAuthentication();
@@ -120,6 +227,6 @@ public static class Program
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode();
 
-        app.Run();
+        return app;
     }
 }

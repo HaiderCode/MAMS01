@@ -4,11 +4,10 @@
 
 @attribute [Authorize]
 
-@using System.Globalization
 @using Mams.Core.Dtos
+@using Mams.Core.Helpers
 
 @inject AuthenticationStateProvider AuthStateProvider
-@inject NavigationManager Nav
 @inject IDashboardService DashboardService
 
 <PageTitle>User Dashboard</PageTitle>
@@ -38,41 +37,39 @@ else
 {
     <div class="dashboard-container container mt-5">
         <div class="row justify-content-center">
-            <div class="row">
-                <div class="col-12 col-md-8">
-                    @foreach (var categoryGroup in dashboardCards
-                                    .GroupBy(c => c.Category)
-                                    .OrderBy(g => g.Key))
-                    {
-                        <h4 class="mb-3 text-primary">
-                            @ToTitle(categoryGroup.Key)
-                        </h4>
-                        <div class="row">
-                            @foreach (var card in categoryGroup
-                                                .OrderBy(c => c.DisplayOrder)
-                                                .ThenBy(c => c.Label))
-                            {
-                                <div class="col-6 col-md-4 col-lg-3 mb-4">
-                                    <div class="card dashboard-card h-100 text-center shadow-sm">
-                                        <div class="card-body">
-                                            <NavLink href="@card.Route"
-                                                     class="text-decoration-none text-dark"
-                                                     aria-label="@card.Label">
-                                                <i class="@card.Icon d-block mb-2"></i>
-                                                <div class="card-title card-label">
-                                                    @ToTitle(card.Label)
-                                                </div>
-                                                <div class="card-subtitle">
-                                                    @ToTitle(card.Action)
-                                                </div>
-                                            </NavLink>
-                                        </div>
+            <div class="col-12 col-md-10 col-lg-8">
+                @foreach (var categoryGroup in dashboardCards
+                                .GroupBy(c => c.Category)
+                                .OrderBy(g => g.Key))
+                {
+                    <h4 class="mb-3 text-primary">
+                        @FormatTextHelper.ToTitleCase(categoryGroup.Key)
+                    </h4>
+                    <div class="row">
+                        @foreach (var card in categoryGroup
+                                            .OrderBy(c => c.DisplayOrder)
+                                            .ThenBy(c => c.Label))
+                        {
+                            <div class="col-6 col-md-4 col-lg-3 mb-4">
+                                <div class="card dashboard-card h-100 text-center shadow-sm">
+                                    <div class="card-body">
+                                        <NavLink href="@card.Route"
+                                                 class="text-decoration-none text-dark"
+                                                 aria-label="@card.Label">
+                                            <i class="@card.Icon d-block mb-2"></i>
+                                            <div class="card-title card-label">
+                                                @FormatTextHelper.ToTitleCase(card.Label)
+                                            </div>
+                                            <div class="card-subtitle">
+                                                @FormatTextHelper.ToTitleCase(card.Action)
+                                            </div>
+                                        </NavLink>
                                     </div>
                                 </div>
-                            }
-                        </div>
-                    }
-                </div>
+                            </div>
+                        }
+                    </div>
+                }
             </div>
         </div>
     </div>
@@ -94,13 +91,4 @@ else
             errorMessage = $"Error loading dashboard: {ex.Message}";
         }
     }
-
-    private string ToTitle(string? input) =>
-      string.IsNullOrWhiteSpace(input)
-      ? string.Empty
-      : CultureInfo.CurrentCulture.TextInfo.ToTitleCase(input
-                                                            .Replace("-", " ")
-                                                            .Replace("_", " "))
-                                                            .Replace(".", " ")
-                                                            .Trim();
 }

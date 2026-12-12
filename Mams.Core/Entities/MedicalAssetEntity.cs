@@ -3,7 +3,6 @@
 using Microsoft.EntityFrameworkCore;
 
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Mams.Core.Entities;
 
@@ -74,7 +73,7 @@ public class MedicalAssetEntity
     [Required, StringLength(100)]
     public string Status { get; set; } = string.Empty;
 
-    [Required, Column(TypeName = "decimal(18,2)")]
+    [Required]
     public decimal PurchaseCost { get; set; }
 
     [StringLength(255)]

@@ -27,13 +27,6 @@ namespace Mams.Core.Helpers
             && user.HasClaim(ClaimTypesConstants.Permission, permission.Trim().ToLowerInvariant());
 
         /// <summary>
-        /// Checks if the user has any of the given permissions.
-        /// </summary>
-        public static bool HasAnyPermission(ClaimsPrincipal user, params string[] permissions) =>
-            BaseAuthorized(user)
-            && permissions.Any(p => user.HasClaim(ClaimTypesConstants.Permission, p.Trim().ToLowerInvariant()));
-
-        /// <summary>
         /// Check if the user has a specific role.
         /// </summary>
         public static bool IsInRole(ClaimsPrincipal user, string role) =>

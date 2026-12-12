@@ -74,6 +74,7 @@ public class UserEntity
     // Navigation: User Role
     [Required]
     public int RoleEntityId { get; set; }
+    [DeleteBehavior(DeleteBehavior.Restrict)]
     public RoleEntity RoleEntity { get; set; } = null!;
 
     // Navigation: Direct user permissions

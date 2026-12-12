@@ -19,8 +19,8 @@ public static class UniquenessHelper
         string errorMessage,
         CancellationToken cancellationToken = default) where T : class
     {
-        var existing = await dbSet.FirstOrDefaultAsync(uniquenessPredicate, cancellationToken);
-        if (existing is not null)
+        var exists = await dbSet.AsNoTracking().AnyAsync(uniquenessPredicate, cancellationToken);
+        if (exists)
         {
             // Throw raw ValidationException with the provided message
             throw new ValidationException(errorMessage);

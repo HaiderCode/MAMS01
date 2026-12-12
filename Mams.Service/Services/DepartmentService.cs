@@ -73,6 +73,9 @@ public class DepartmentService(IDepartmentRepository repository) : IDepartmentSe
         if (!ValidationDtoHelper.ValidateDto(updatedDep, out var results))
             throw new ValidationException(string.Join("; ", results.Select(r => r.ErrorMessage ?? "Invalid")));
 
+        if (updatedDep.DepartmentRepresentativeId <= 0)
+            throw new ValidationException("Department representative name is required.");
+
         var updated = await repository.UpdateAsync(updatedDep, cancellationToken);
         return updated is null ? throw new InvalidOperationException("The specified department could not be found.") : updated;
     }

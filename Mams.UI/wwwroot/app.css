@@ -252,7 +252,6 @@ table tbody td {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    pointer-events: none; /* allow clicks to pass through */
 }
 
 .card-header h3 {

@@ -2,13 +2,8 @@
 
 namespace Mams.Core.Dtos;
 
-// Base record
-public record PermissionBaseDto
-{
-}
-
 // Read DTO
-public sealed record PermissionReadDto : PermissionBaseDto
+public sealed record PermissionReadDto
 {
     public int Id { get; init; }
     public string PermissionName { get; init; } = string.Empty;

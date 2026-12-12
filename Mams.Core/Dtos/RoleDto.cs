@@ -2,13 +2,8 @@
 
 namespace Mams.Core.Dtos;
 
-// Base record
-public record RoleBaseDto
-{
-}
-
 // Read DTO
-public sealed record RoleReadDto : RoleBaseDto
+public sealed record RoleReadDto
 {
     public int Id { get; init; }
     public string RoleName { get; init; } = string.Empty;

@@ -9,11 +9,11 @@
 
     <ResourcePreloader />
 
-    <!-- Bootstrap CSS (local asset for Build02) -->
+    <!-- Bootstrap CSS (local asset) -->
     <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
 
-    <!-- Bootstrap Icons (CDN for latest icons) -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+    <!-- Bootstrap Icons (local asset for offline support) -->
+    <link rel="stylesheet" href="@Assets["lib/bootstrap-icons/bootstrap-icons.min.css"]" />
 
     <!-- App styles -->
     <link rel="stylesheet" href="@Assets["app.css"]" />
@@ -29,9 +29,7 @@
     <ReconnectModal />
 
     <!-- Bootstrap JS Bundle (with Popper) -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
-            integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
-            crossorigin="anonymous"></script>
+    <script src="@Assets["lib/bootstrap/dist/js/bootstrap.bundle.min.js"]"></script>
 
     <!-- Blazor script -->
     <script src="@Assets["_framework/blazor.web.js"]"></script>

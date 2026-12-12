@@ -18,7 +18,7 @@ public class MedicalAssetRepository(IDbContextFactory<MamsDbContext> contextFact
 {
     public async Task<MedicalAssetReadDto> AddAsync(MedicalAssetCreateDto dto, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
 
         // Uniqueness check
         await UniquenessHelper.EnsureUniqueAsync(
@@ -36,7 +36,7 @@ public class MedicalAssetRepository(IDbContextFactory<MamsDbContext> contextFact
 
     public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entity = await db.MedicalAssets.FindAsync([id], cancellationToken);
         if (entity is null) return false;
         db.MedicalAssets.Remove(entity);
@@ -46,7 +46,7 @@ public class MedicalAssetRepository(IDbContextFactory<MamsDbContext> contextFact
 
     public async Task<List<MedicalAssetReadDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entities = await db.MedicalAssets
             .AsNoTracking()
             .OrderBy(m => m.Barcode)
@@ -59,7 +59,7 @@ public class MedicalAssetRepository(IDbContextFactory<MamsDbContext> contextFact
 
     public async Task<MedicalAssetReadDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entity = await db.MedicalAssets
             .AsNoTracking()
             .SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
@@ -68,7 +68,7 @@ public class MedicalAssetRepository(IDbContextFactory<MamsDbContext> contextFact
 
     public async Task<MedicalAssetReadDto?> UpdateAsync(MedicalAssetUpdateDto dto, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var existing = await db.MedicalAssets.FindAsync([dto.Id], cancellationToken);
         if (existing is null) return null;
 
@@ -91,7 +91,7 @@ public class MedicalAssetRepository(IDbContextFactory<MamsDbContext> contextFact
         existing.Type = FormatTextHelper.NormalizeOptional(dto.Type);
         existing.Manufacturer = FormatTextHelper.NormalizeOptional(dto.Manufacturer);
         existing.ManufacturerCountry = FormatTextHelper.NormalizeOptional(dto.ManufacturerCountry);
-        existing.ManufacturerDate = dto.ManufacturerDate ?? null;
+        existing.ManufacturerDate = dto.ManufacturerDate;
         existing.Description = FormatTextHelper.NormalizeOptional(dto.Description);
         existing.Kind = FormatTextHelper.NormalizeRequired(dto.Kind);
         existing.Category = FormatTextHelper.NormalizeRequired(dto.Category);
@@ -104,7 +104,7 @@ public class MedicalAssetRepository(IDbContextFactory<MamsDbContext> contextFact
         existing.PurchaseCost = dto.PurchaseCost;
         existing.RegulatoryCertificateNumber = FormatTextHelper.NormalizeOptional(dto.RegulatoryCertificateNumber);
         existing.Note = FormatTextHelper.NormalizeOptional(dto.Notes);
-        existing.LocationEntityId = dto.LocationReadDtoId ?? null;
+        existing.LocationEntityId = dto.LocationReadDtoId;
 
         await db.SaveChangesAsync(cancellationToken);
         return MapToDto(existing);
@@ -115,28 +115,28 @@ public class MedicalAssetRepository(IDbContextFactory<MamsDbContext> contextFact
     {
         Id = entity.Id,
         Barcode = FormatTextHelper.AllCapsRequired(entity.Barcode),
-        Name = FormatTextHelper.ToTitleCase(entity.Name),
+        Name = entity.Name,
         SerialNumber = FormatTextHelper.AllCapsRequired(entity.SerialNumber),
         PartNumber = FormatTextHelper.AllCapsRequired(entity.PartNumber),
-        Brand = FormatTextHelper.ToTitleCase(entity.Brand),
-        Model = FormatTextHelper.ToTitleCase(entity.Model),
-        Type = FormatTextHelper.ToTitleCaseOptional(entity.Type),
-        Manufacturer = FormatTextHelper.ToTitleCaseOptional(entity.Manufacturer),
-        ManufacturerCountry = FormatTextHelper.ToTitleCaseOptional(entity.ManufacturerCountry),
-        ManufacturerDate = entity.ManufacturerDate ?? null,
-        Description = FormatTextHelper.ToTitleCaseOptional(entity.Description),
-        Kind = FormatTextHelper.ToTitleCase(entity.Kind),
-        Category = FormatTextHelper.ToTitleCase(entity.Category),
-        RiskLevel = FormatTextHelper.ToTitleCase(entity.RiskLevel),
+        Brand = entity.Brand,
+        Model = entity.Model,
+        Type = entity.Type,
+        Manufacturer = entity.Manufacturer,
+        ManufacturerCountry = entity.ManufacturerCountry,
+        ManufacturerDate = entity.ManufacturerDate,
+        Description = entity.Description,
+        Kind = entity.Kind,
+        Category = entity.Category,
+        RiskLevel = entity.RiskLevel,
         PurchaseDate = entity.PurchaseDate,
         InstallationDate = entity.InstallationDate,
         CommissionDate = entity.CommissionDate,
         LifeSpan = entity.LifeSpan,
-        Status = FormatTextHelper.ToTitleCase(entity.Status),
+        Status = entity.Status,
         PurchaseCost = entity.PurchaseCost,
         RegulatoryCertificateNumber = FormatTextHelper.AllCapsOptional(entity.RegulatoryCertificateNumber),
-        Notes = FormatTextHelper.NormalizeOptional(entity.Note),
-        LocationReadDtoId = entity.LocationEntityId ?? null,
+        Notes = entity.Note,
+        LocationReadDtoId = entity.LocationEntityId,
     };
 
     private static MedicalAssetEntity MapToEntity(MedicalAssetBaseDto dto)

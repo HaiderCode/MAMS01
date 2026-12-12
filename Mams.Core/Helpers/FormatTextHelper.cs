@@ -14,8 +14,8 @@ public static class FormatTextHelper
                    ? string.Empty
                    : CultureInfo.CurrentCulture.TextInfo.ToTitleCase(input
                                                                         .Replace("-", " ")
-                                                                        .Replace("_", " "))
-                                                                        .Replace(".", " ")
+                                                                        .Replace("_", " ")
+                                                                        .Replace(".", " "))
                                                                         .Trim();
 
 
@@ -24,14 +24,16 @@ public static class FormatTextHelper
                    ? null
                    : CultureInfo.CurrentCulture.TextInfo.ToTitleCase(input
                                                                         .Replace("-", " ")
-                                                                        .Replace("_", " "))
-                                                                        .Replace(".", " ")
+                                                                        .Replace("_", " ")
+                                                                        .Replace(".", " "))
                                                                         .Trim();
     // Normalize required string before saving to database
     // (e.g., trim and convert to lower case)
     // input never null or empty
-    public static string NormalizeRequired(string input)
-        => input.Trim().ToLowerInvariant();
+    public static string NormalizeRequired(string? input)
+        => string.IsNullOrWhiteSpace(input)
+                ? string.Empty
+                : input.Trim().ToLowerInvariant();
 
     // Normalize optinal string before saving to database
     // (e.g., trim and convert to lower case)
@@ -43,8 +45,10 @@ public static class FormatTextHelper
 
     // Capatalize required string
     // input never null or empty
-    public static string AllCapsRequired(string input) =>
-       input.Trim().ToUpperInvariant();
+    public static string AllCapsRequired(string? input) =>
+       string.IsNullOrWhiteSpace(input)
+               ? string.Empty
+               : input.Trim().ToUpperInvariant();
 
 
     // Capatalize optinal string

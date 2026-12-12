@@ -60,7 +60,7 @@ public sealed class DashboardService(IDashboardRepository repository) : IDashboa
         if (!AuthorizationHelper.HasPermission(user, PermissionsConstants.Dashboard.Create))
             throw new UnauthorizedAccessException("Unauthorized");
 
-        if (!ValidateDto(newCard, out var results))
+        if (!ValidationDtoHelper.ValidateDto(newCard, out var results))
             throw new ValidationException(string.Join("; ", results.Select(r => r.ErrorMessage ?? "Invalid")));
 
         return await repository.AddAsync(newCard, cancellationToken);
@@ -71,7 +71,7 @@ public sealed class DashboardService(IDashboardRepository repository) : IDashboa
         if (!AuthorizationHelper.HasPermission(user, PermissionsConstants.Dashboard.Edit))
             throw new UnauthorizedAccessException("Unauthorized");
 
-        if (!ValidateDto(updatedCard, out var results))
+        if (!ValidationDtoHelper.ValidateDto(updatedCard, out var results))
             throw new ValidationException(string.Join("; ", results.Select(r => r.ErrorMessage ?? "Invalid")));
 
         var updated = await repository.UpdateAsync(updatedCard, cancellationToken);
@@ -88,13 +88,5 @@ public sealed class DashboardService(IDashboardRepository repository) : IDashboa
 
         var deleted = await repository.DeleteAsync(id, cancellationToken);
         return !deleted ? throw new InvalidOperationException("Not found") : true;
-    }
-
-    // Validation helper
-    private static bool ValidateDto<T>(T dto, out List<ValidationResult> results)
-    {
-        var context = new ValidationContext(dto!);
-        results = [];
-        return Validator.TryValidateObject(dto!, context, results, true);
     }
 }

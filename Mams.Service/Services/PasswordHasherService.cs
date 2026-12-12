@@ -15,6 +15,9 @@ public class PasswordHasherService : IPasswordHasherService
 {
     public string HashPassword(string password)
     {
+        if (string.IsNullOrEmpty(password))
+            throw new ArgumentException("Password cannot be null or empty.", nameof(password));
+
         var salt = RandomNumberGenerator.GetBytes(16);
         var passwordBytes = Encoding.UTF8.GetBytes(password);
 
@@ -32,11 +35,25 @@ public class PasswordHasherService : IPasswordHasherService
 
     public bool VerifyHashedPassword(string password, string storedHash)
     {
-        var parts = storedHash.Split('.');
-        if (parts.Length != 2) return false;
+        if (string.IsNullOrEmpty(password) || string.IsNullOrWhiteSpace(storedHash))
+            return false;
 
-        var salt = Convert.FromBase64String(parts[0]);
-        var stored = Convert.FromBase64String(parts[1]);
+        var parts = storedHash.Split('.');
+        if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[0]) || string.IsNullOrWhiteSpace(parts[1]))
+            return false;
+
+        byte[] salt;
+        byte[] stored;
+        try
+        {
+            salt = Convert.FromBase64String(parts[0]);
+            stored = Convert.FromBase64String(parts[1]);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+
         var passwordBytes = Encoding.UTF8.GetBytes(password);
 
         using var argon2 = new Argon2id(passwordBytes)

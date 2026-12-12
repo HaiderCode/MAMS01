@@ -96,7 +96,7 @@
                         <div class="mb-3">
                             <div class="row">
                                 <div class="col-8">
-                                    <input type="text" class="form-control" readonly value="@departmentName" placeholder="Attache to a department" />
+                                    <input type="text" class="form-control" readonly value="@departmentName" placeholder="Attach to a department" />
                                 </div>
 
                                 <div class="col-4">
@@ -203,8 +203,15 @@
                 var existingLoc = await LocationService.GetLocationByIdAsync(user, id.Value);
                 if (existingLoc.DepartmentId.HasValue)
                 {
-                    var exstingDep = await DepartmentService.GetDepartmentByIdAsync(user, existingLoc.DepartmentId.Value);
-                    departmentName = FormatTextHelper.ToTitleCase(exstingDep.Name);
+                    try
+                    {
+                        var exstingDep = await DepartmentService.GetDepartmentByIdAsync(user, existingLoc.DepartmentId.Value);
+                        departmentName = FormatTextHelper.ToTitleCase(exstingDep.Name);
+                    }
+                    catch
+                    {
+                        departmentName = "N/A";
+                    }
                 }
                 else
                 {
@@ -216,8 +223,8 @@
                     Id = existingLoc.Id,
                     Building = FormatTextHelper.ToTitleCase(existingLoc.Building),
                     Floor = FormatTextHelper.ToTitleCase(existingLoc.Floor),
-                    Wing = FormatTextHelper.ToTitleCase(existingLoc.Wing),
-                    Block = FormatTextHelper.ToTitleCase(existingLoc.Block),
+                    Wing = FormatTextHelper.ToTitleCaseOptional(existingLoc.Wing),
+                    Block = FormatTextHelper.ToTitleCaseOptional(existingLoc.Block),
                     Room = FormatTextHelper.ToTitleCase(existingLoc.Room),
                     DepartmentId = existingLoc.DepartmentId ?? null,
                 };

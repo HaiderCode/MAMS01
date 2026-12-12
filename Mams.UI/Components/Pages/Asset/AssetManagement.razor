@@ -320,13 +320,21 @@
                 // Fetch existing asset
                 var exstingAsset = await AssetService.GetAssetByIdAsync(user, id.Value);
 
-                // Fetch existing location & department if available
-                if (exstingAsset.LocationReadDtoId.HasValue)
+                // Fetch existing location & department if available and permitted
+                if (exstingAsset.LocationReadDtoId.HasValue && user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Location.View))
                 {
-                    location = await LocationService.GetLocationByIdAsync(user, exstingAsset.LocationReadDtoId.Value);
-                    if (location.DepartmentId.HasValue)
+                    try
                     {
-                        department = await DepartmentService.GetDepartmentByIdAsync(user, location.DepartmentId.Value);
+                        location = await LocationService.GetLocationByIdAsync(user, exstingAsset.LocationReadDtoId.Value);
+                        if (location.DepartmentId.HasValue && user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Department.View))
+                        {
+                            department = await DepartmentService.GetDepartmentByIdAsync(user, location.DepartmentId.Value);
+                        }
+                    }
+                    catch
+                    {
+                        location = null;
+                        department = null;
                     }
                 }
 

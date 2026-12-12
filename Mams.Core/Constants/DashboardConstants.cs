@@ -43,9 +43,6 @@ public static class DashboardConstants
         public const string Edit = "edit";
         public const string Delete = "delete";
         public const string Export = "export";
-        public const string Import = "import";
-        public const string Approve = "approve";
-        public const string Reject = "reject";
         public const string Manage = "manage";
     }
 

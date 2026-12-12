@@ -44,11 +44,11 @@ public class ServiceTicketEntity
     public UserEntity? CreatedUser { get; set; }
 
     public int? AssignedUserOneId { get; set; }
-    [DeleteBehavior(DeleteBehavior.NoAction)]
+    [DeleteBehavior(DeleteBehavior.SetNull)]
     public UserEntity? AssignedUserOne { get; set; }
 
     public int? AssignedUserTwoId { get; set; }
-    [DeleteBehavior(DeleteBehavior.NoAction)]
+    [DeleteBehavior(DeleteBehavior.SetNull)]
     public UserEntity? AssignedUserTwo { get; set; }
 
 

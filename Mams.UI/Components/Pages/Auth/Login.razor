@@ -2,6 +2,7 @@
 @page "/login"
 @inject NavigationManager Nav
 @inject AuthenticationStateProvider AuthStateProvider
+@inject IConcurrentSessionService SessionService
 
 <PageTitle>Login</PageTitle>
 
@@ -11,7 +12,8 @@
             <div class="card shadow-sm p-4">
                 <div class="text-center mb-4">
                     <h3 class="fw-bold text-primary">MAMS Login</h3>
-                    <p class="text-muted">Sign in to continue</p>
+                    <p class="text-muted mb-1">Sign in to continue</p>
+                    <small class="text-muted">Active Sessions: @SessionService.ActiveSessionCount / @SessionService.MaxConcurrentSessions</small>
                 </div>
 
                 @if (isAuthenticated)
@@ -35,6 +37,10 @@
                 }
                 else
                 {
+                    @if (!string.IsNullOrEmpty(SuccessMessage))
+                    {
+                        <div class="alert alert-success" role="alert">@SuccessMessage</div>
+                    }
                     @if (!string.IsNullOrEmpty(ErrorMessage))
                     {
                         <div class="alert alert-danger" role="alert">@ErrorMessage</div>
@@ -42,6 +48,10 @@
 
                     <form method="post" action="/api/auth/login">
                         <AntiforgeryToken />
+                        @if (!string.IsNullOrWhiteSpace(returnUrl))
+                        {
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                        }
 
                         <div class="mb-3">
                             <label class="form-label" for="email">Email</label>
@@ -73,6 +83,8 @@
 
 @code {
     private string? ErrorMessage;
+    private string? SuccessMessage;
+    private string? returnUrl;
     private bool isAuthenticated;
     private string? userName;
 
@@ -89,10 +101,15 @@
 
         var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
 
+        if (query.TryGetValue("returnUrl", out var retUrl))
+        {
+            returnUrl = retUrl.ToString();
+        }
+
         if (query.TryGetValue("loggedOut", out var loggedOut) &&
             string.Equals(loggedOut.ToString(), "true", StringComparison.OrdinalIgnoreCase))
         {
-            ErrorMessage = "You have been logged out successfully.";
+            SuccessMessage = "You have been logged out successfully.";
         }
         else if (query.TryGetValue("error", out var error))
         {
@@ -102,6 +119,7 @@
                 "invalid" => "Invalid email or password.",
                 "missing" => "Email and password are required.",
                 "unauthorized" => "You must be active and confirmed to access the system.",
+                "maxusers" => "Maximum limit of 5 simultaneous users has been reached. Please wait for another user to sign out.",
                 _ => "Login failed. Please try again."
             };
         }

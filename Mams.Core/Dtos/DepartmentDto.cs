@@ -1,4 +1,4 @@
-﻿// DepartmentDtos.cs
+﻿// DepartmentDto.cs
 
 using System.ComponentModel.DataAnnotations;
 
@@ -18,7 +18,7 @@ public record DepartmentBaseDto
 public sealed record DepartmentCreateDto : DepartmentBaseDto
 {
     // Navigation: a department has one representative is optional to avoid validation errors on creation
-    [Display(Name = "Deparemnt Representative")]
+    [Display(Name = "Department Representative")]
     public int? DepartmentRepresentativeId { get; set; }
 }
 
@@ -30,7 +30,7 @@ public sealed record DepartmentUpdateDto : DepartmentBaseDto
 
     // Navigation: a department has one representative is required
     [Required(ErrorMessage ="Representative Name is required!")]
-    [Display(Name ="Deparemnt Representative")]
+    [Display(Name = "Department Representative")]
     public int DepartmentRepresentativeId { get; set; }
 }
 
@@ -42,6 +42,6 @@ public sealed record DepartmentReadDto
     public string? Description { get; init; }
 
     // Navigation: a department has one representative
-    [Display(Name = "Deparemnt Representative")]
+    [Display(Name = "Department Representative")]
     public int DepartmentRepresentativeId { get; init; }
 }

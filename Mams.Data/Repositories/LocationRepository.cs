@@ -18,7 +18,7 @@ public class LocationRepository(IDbContextFactory<MamsDbContext> contextFactory)
 {
     public async Task<LocationReadDto> AddAsync(LocationCreateDto dto, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
 
         // Uniqueness check before adding
         await UniquenessHelper.EnsureUniqueAsync(
@@ -40,7 +40,7 @@ public class LocationRepository(IDbContextFactory<MamsDbContext> contextFactory)
 
     public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entity = await db.Locations.FindAsync([id], cancellationToken);
         if (entity is null) return false;
         db.Locations.Remove(entity);
@@ -50,7 +50,7 @@ public class LocationRepository(IDbContextFactory<MamsDbContext> contextFactory)
 
     public async Task<List<LocationReadDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entities = await db.Locations
             .AsNoTracking()
             .OrderBy(d => d.Building)
@@ -65,7 +65,7 @@ public class LocationRepository(IDbContextFactory<MamsDbContext> contextFactory)
 
     public async Task<LocationReadDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entity = await db.Locations
             .AsNoTracking()
             .SingleOrDefaultAsync(l => l.Id == id, cancellationToken);
@@ -74,7 +74,7 @@ public class LocationRepository(IDbContextFactory<MamsDbContext> contextFactory)
 
     public async Task<List<LocationReadDto>> GetLocationsByDepartmentIdAsync(int departmentId, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entities = await db.Locations
             .AsNoTracking()
             .Where(d => d.DepartmentEntityId == departmentId)
@@ -85,7 +85,7 @@ public class LocationRepository(IDbContextFactory<MamsDbContext> contextFactory)
 
     public async Task<LocationReadDto?> UpdateAsync(LocationUpdateDto dto, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var existing = await db.Locations.FindAsync([dto.Id], cancellationToken);
         if (existing is null) return null;
 
@@ -118,11 +118,11 @@ public class LocationRepository(IDbContextFactory<MamsDbContext> contextFactory)
     {
         Id = entity.Id,
         Building = FormatTextHelper.ToTitleCase(entity.Building),
-        Wing = FormatTextHelper.ToTitleCase(entity.Wing),
-        Block = FormatTextHelper.ToTitleCase(entity.Block),
+        Wing = FormatTextHelper.ToTitleCaseOptional(entity.Wing),
+        Block = FormatTextHelper.ToTitleCaseOptional(entity.Block),
         Floor = FormatTextHelper.ToTitleCase(entity.Floor),
         Room = FormatTextHelper.ToTitleCase(entity.Room),
-        DepartmentId = entity.DepartmentEntityId ?? null,
+        DepartmentId = entity.DepartmentEntityId,
     };
 
     private static LocationEntity MapToEntity(LocationBaseDto dto)

@@ -15,13 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="Security\**" />
-    <EmbeddedResource Remove="Security\**" />
-    <None Remove="Security\**" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.3" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.13" />
   </ItemGroup>
 
 </Project>

@@ -4,11 +4,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Mams.Core.Dtos;
 
-// Placeholder for future use.
-public sealed record AuthDto
-{
-}
-
 // Standardized authentication result returned by AuthService.
 public sealed record AuthResultDto
 {
@@ -21,6 +16,9 @@ public sealed record AuthResultDto
     // True if authenticated but not authorized for the requested resource.
     public bool Unauthorized { get; init; }
 
+    // True if maximum concurrent user sessions limit has been reached.
+    public bool MaxUsersReached { get; init; }
+
     // User details returned on success.
     public UserReadDto? User { get; init; }
 }
@@ -31,25 +29,10 @@ public sealed record LoginRequestDto
     [Required, EmailAddress, StringLength(100)]
     public string Email { get; init; } = string.Empty;
 
-    [Required, StringLength(64, MinimumLength = 10)]
+    [Required, StringLength(64)]
     public string Password { get; init; } = string.Empty;
 
     public bool RememberMe { get; init; }
-}
-
-// Request payload used by the change password endpoint and EditForm binding.
-public sealed record ChangePasswordRequestDto
-{
-    [Required, StringLength(64, MinimumLength = 10)]
-    public string CurrentPassword { get; init; } = string.Empty;
-
-    [Required, StringLength(64, MinimumLength = 10)]
-    public string NewPassword { get; init; } = string.Empty;
-
-    [Required, StringLength(64, MinimumLength = 10), Compare(nameof(NewPassword), ErrorMessage = "Password mismatch!")]
-    public string ConfirmNewPassword { get; init; } = string.Empty;
-
-    public DateTime? PasswordLastChangedUtc { get; set; }
 }
 
 public sealed record UserAuthorizationDto

@@ -13,4 +13,5 @@ public static class ClaimTypesConstants
     public const string Permission = "permission";
     public const string ActiveState = "ActiveState";
     public const string UserConfirmed = "UserConfirmed";
+    public const string SessionId = "SessionId";
 }

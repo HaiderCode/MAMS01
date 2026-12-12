@@ -16,17 +16,30 @@ namespace Mams.Service.Services;
 /// <summary>
 /// Provides service to sign in and sign out users.
 /// </summary>
-public class AuthService(IUserRepository userRepository, IHttpContextAccessor httpContextAccessor, IPasswordHasherService passwordHasher) : IAuthService
+public class AuthService(
+    IUserRepository userRepository,
+    IHttpContextAccessor httpContextAccessor,
+    IPasswordHasherService passwordHasher,
+    IConcurrentSessionService sessionService) : IAuthService
 {
     /// <summary>
     /// Attempts to sign in a user with the provided credentials and issues a cookie.
     /// </summary>
     public async Task<AuthResultDto> SignInAsync(string email, string password, bool rememberMe = false, CancellationToken cancellationToken = default)
     {
-        var normalizedEmail = email.ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        {
+            return new AuthResultDto
+            {
+                Success = false,
+                InvalidCredentials = true
+            };
+        }
+
+        var normalizedEmail = email.Trim().ToUpperInvariant();
         var user = await userRepository.GetFullAuthUserAsync(normalizedEmail, cancellationToken);
 
-        if (user is null || !passwordHasher.VerifyHashedPassword(password, user.PasswordHash))
+        if (user is null || string.IsNullOrWhiteSpace(user.PasswordHash) || !passwordHasher.VerifyHashedPassword(password, user.PasswordHash))
         {
             return new AuthResultDto
             {
@@ -75,12 +88,34 @@ public class AuthService(IUserRepository userRepository, IHttpContextAccessor ht
         var allPermissions = rolePerms.Select(p => p.PermissionName)
             .Concat(directPerms.Select(p => p.PermissionName))
             .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim().ToLowerInvariant())
             .Distinct();
 
         foreach (var permName in allPermissions)
         {
-            claims.Add(new Claim(ClaimTypesConstants.Permission, permName.Trim().ToLowerInvariant()));
+            claims.Add(new Claim(ClaimTypesConstants.Permission, permName));
         }
+
+        var httpContext = httpContextAccessor.HttpContext
+            ?? throw new InvalidOperationException("HTTP context is not available.");
+
+        var existingSessionId = httpContext.User?.FindFirst(ClaimTypesConstants.SessionId)?.Value;
+        if (!string.IsNullOrWhiteSpace(existingSessionId))
+        {
+            sessionService.RemoveSession(existingSessionId);
+        }
+
+        var expiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(rememberMe ? 1440 : 60);
+        if (!sessionService.TryRegisterSession(user.Id, user.Email, expiresAtUtc, out var sessionId))
+        {
+            return new AuthResultDto
+            {
+                Success = false,
+                MaxUsersReached = true
+            };
+        }
+
+        claims.Add(new Claim(ClaimTypesConstants.SessionId, sessionId));
 
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         var principal = new ClaimsPrincipal(identity);
@@ -88,11 +123,11 @@ public class AuthService(IUserRepository userRepository, IHttpContextAccessor ht
         var authProps = new AuthenticationProperties
         {
             IsPersistent = rememberMe,
-            ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(rememberMe ? 1440 : 60)
+            ExpiresUtc = expiresAtUtc
         };
 
         // Sign in the user
-        await httpContextAccessor.HttpContext!.SignInAsync(
+        await httpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             principal,
             authProps);
@@ -120,6 +155,12 @@ public class AuthService(IUserRepository userRepository, IHttpContextAccessor ht
     /// </summary>
     public async Task SignOutAsync()
     {
-        await httpContextAccessor.HttpContext!.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        var httpContext = httpContextAccessor.HttpContext;
+        if (httpContext is not null)
+        {
+            var sessionId = httpContext.User?.FindFirst(ClaimTypesConstants.SessionId)?.Value;
+            sessionService.RemoveSession(sessionId);
+            await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        }
     }
 }

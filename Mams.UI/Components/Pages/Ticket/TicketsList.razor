@@ -48,8 +48,13 @@
         <div class="container mt-4">
             <div class="alert alert-warning">
                 <h3 class="alert-heading">No Service Tickets Available!</h3>
-                <p>There is no service tickets registered.</p>
-                <p>Please contact your administrator.</p>
+                <p>There are no service tickets registered.</p>
+                @if (user is not null && user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Ticket.Create))
+                {
+                    <button class="btn btn-success mt-2" @onclick='() => NavigateToManagement("create", 0)'>
+                        <i class="bi bi-plus-lg me-1"></i>Create Ticket
+                    </button>
+                }
             </div>
         </div>
     }
@@ -212,11 +217,14 @@
                         <TemplateColumn Title="Actions">
                             <ChildContent Context="context">
                                 <div class="d-flex gap-2">
-                                    <button class="btn btn-sm btn-outline-primary"
-                                            @onclick="() => Edit(context.Id)"
-                                            title="Edit">
-                                        <i class="bi bi-pencil"></i>
-                                    </button>
+                                    @if (user is not null && user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Ticket.Edit))
+                                    {
+                                        <button class="btn btn-sm btn-outline-primary"
+                                                @onclick="() => Edit(context.Id)"
+                                                title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                    }
 
                                     @if (user is not null && user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Ticket.Delete))
                                     {
@@ -235,10 +243,6 @@
 
             <div class="card-footer text-muted d-flex justify-content-between align-items-center">
                 <small>@($"{FilteredTickets?.Count() ?? 0} tickets")</small>
-                <div>
-                    <button class="btn btn-sm btn-outline-secondary me-2" @onclick="PrevPage"><i class="bi bi-chevron-left"></i></button>
-                    <button class="btn btn-sm btn-outline-secondary" @onclick="NextPage"><i class="bi bi-chevron-right"></i></button>
-                </div>
             </div>
         </div>
     }
@@ -321,9 +325,9 @@
     string.IsNullOrWhiteSpace(searchTerm)
     ? serviceTickets
     : serviceTickets?.Where(t => (t.Id.ToString().Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
-    || (t.Title.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
-    || (t.Type.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
-    || (t.Stage.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
+    || ((t.Title ?? string.Empty).Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
+    || ((t.Type ?? string.Empty).Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
+    || ((t.Stage ?? string.Empty).Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
     || (assetIdToBarcodeMap.TryGetValue(t.MedicalAssetId, out var assetBarCode) && assetBarCode.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
     || (t.AssignedUserOneId.HasValue && userIdToNameMap.TryGetValue(t.AssignedUserOneId.Value, out var name1) && name1.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
     || (t.AssignedUserTwoId.HasValue && userIdToNameMap.TryGetValue(t.AssignedUserTwoId.Value, out var name2) && name2.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
@@ -397,8 +401,8 @@
                 {
                     try
                     {
-                        var userInfo = await UserService.GetUserByIdAsync(id);
-                        userIdToNameMap[id] = FormatTextHelper.ToTitleCase(userInfo.FirstName + "." + userInfo.LastName);
+                        var userInfo = await UserService.GetUserByIdAsync(user, id);
+                        userIdToNameMap[id] = $"{FormatTextHelper.ToTitleCase(userInfo.FirstName)} {FormatTextHelper.ToTitleCase(userInfo.LastName)}".Trim();
 
                     }
                     catch (Exception)
@@ -434,12 +438,8 @@
     }
 
 
-    // Placeholder paging methods
-    private void PrevPage() { /* implement server or client paging */ }
-    private void NextPage() { /* implement server or client paging */ }
-
     private void NavigateToManagement(string mode, int id)
     {
-        Nav.NavigateTo($"/ticket/manage/{mode}/{id}");
+        Nav.NavigateTo(id > 0 ? $"/ticket/manage/{mode}/{id}" : $"/ticket/manage/{mode}");
     }
 }

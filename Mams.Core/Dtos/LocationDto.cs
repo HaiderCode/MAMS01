@@ -26,7 +26,7 @@ public record LocationBaseDto
     public string Room { get; set; } = string.Empty;
 
     // Relation: a location has one department
-    [Display(Name = "Deparemnt")]
+    [Display(Name = "Department")]
     public int? DepartmentId { get; set; }
 }
 

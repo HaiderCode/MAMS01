@@ -56,6 +56,7 @@ public static class ServiceTicketConstants
 
     public static IReadOnlyList<string> GetAllStages() =>
         [
+            Stage.New,
             Stage.Assigned,
             Stage.InProgress,
             Stage.AwaitingUser,

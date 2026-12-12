@@ -25,7 +25,7 @@
                 <div class="alert alert-danger">@errorMessage</div>
             }
 
-            else if (editContext is not null)
+            @if (editContext is not null)
             {
                 if (IsDeleteMode
                 && ticket is ServiceTicketUpdateDto deleteDto
@@ -136,13 +136,8 @@
                                            value="@(ticket.AssignedUserTwoId.HasValue && userIdToNameMap.ContainsKey(ticket.AssignedUserTwoId.Value) ? userIdToNameMap[ticket.AssignedUserTwoId.Value] : "N/A")" />
                                 </div>
                             }
-                            <!-- Assign Date -->
-                            @if (ticket.AssignedUserOneId.HasValue || ticket.AssignedUserTwoId.HasValue)
-                            {
-                                ticket.AssignedDate ??= DateTime.UtcNow;
-                            }
                             <div class="mb-3">
-                                <label for="assignedDate" class="form-label>">Assigned Date</label>
+                                <label for="assignedDate" class="form-label">Assigned Date</label>
                                 <InputDate id="assignedDate" class="form-control" @bind-Value="ticket.AssignedDate" />
                                 <ValidationMessage For="@(() => ticket.AssignedDate)" />
                             </div>
@@ -162,7 +157,7 @@
                                         <option value="@u.Id">@($"{FormatTextHelper.ToTitleCase(u.FirstName)} {FormatTextHelper.ToTitleCase(u.LastName)}")</option>
                                     }
                                 </InputSelect>
-                                <ValidationMessage For="@(() => ticket.AssignedUserOne)" />
+                                <ValidationMessage For="@(() => ticket.AssignedUserOneId)" />
                             </div>
 
                             <div class="mb-3">
@@ -174,16 +169,11 @@
                                         <option value="@u.Id">@($"{FormatTextHelper.ToTitleCase(u.FirstName)} {FormatTextHelper.ToTitleCase(u.LastName)}")</option>
                                     }
                                 </InputSelect>
-                                <ValidationMessage For="@(() => ticket.AssignedUserTwo)" />
+                                <ValidationMessage For="@(() => ticket.AssignedUserTwoId)" />
                             </div>
 
-                            <!-- Assign Date -->
-                            @if (ticket.AssignedUserOneId.HasValue || ticket.AssignedUserTwoId.HasValue)
-                            {
-                                ticket.AssignedDate ??= DateTime.UtcNow;
-                            }
                             <div class="mb-3">
-                                <label for="assignedDate" class="form-label>">Assigned Date</label>
+                                <label for="assignedDate" class="form-label">Assigned Date</label>
                                 <InputDate id="assignedDate" class="form-control" @bind-Value="ticket.AssignedDate" />
                                 <ValidationMessage For="@(() => ticket.AssignedDate)" />
                             </div>
@@ -325,8 +315,15 @@
             user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
             userId = AuthorizationHelper.GetUserId(user);
 
-            allUsers = await UserService.GetAllUsersAsync();
-            allAssets = await AssetService.GetAllAssetsAsync(user);
+            if (user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.User.View))
+            {
+                allUsers = await UserService.GetAllUsersAsync(user);
+            }
+
+            if (user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Asset.View))
+            {
+                allAssets = await AssetService.GetAllAssetsAsync(user);
+            }
 
             // Build userId to name map for easy lookup
             userIdToNameMap.Clear();
@@ -447,7 +444,9 @@
                     Type = FormatTextHelper.NormalizeRequired(updateDto.Type),
                     Description = FormatTextHelper.NormalizeOptional(updateDto.Description),
                     Stage = FormatTextHelper.NormalizeRequired(updateDto.Stage),
-                    AssignedDate = updateDto.AssignedDate,
+                    AssignedDate = (updateDto.AssignedUserOneId.HasValue || updateDto.AssignedUserTwoId.HasValue)
+                        ? (updateDto.AssignedDate ?? DateTime.UtcNow)
+                        : updateDto.AssignedDate,
                     DueDate = updateDto.DueDate,
                     ExpirationDate = updateDto.ExpirationDate,
                     ResolvedAt = updateDto.ResolvedAt,
@@ -486,8 +485,9 @@
 
     private void OnAssetsSelected(ChangeEventArgs e)
     {
-        // Handle multiple selection values robustly
-        selectedAssetIds.Clear();
+        // Only update selection for currently visible FilteredAssets so hidden selections are preserved
+        var visibleIds = FilteredAssets.Select(a => a.Id).ToHashSet();
+        selectedAssetIds.RemoveAll(id => visibleIds.Contains(id));
 
         if (e.Value is null)
             return;
@@ -495,11 +495,10 @@
         // Blazor may provide string[] or single string depending on browser; handle both
         if (e.Value is string single)
         {
-            // single may be comma-separated in some browsers; try split
             var parts = single.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             foreach (var p in parts)
             {
-                if (int.TryParse(p, out var id))
+                if (int.TryParse(p, out var id) && !selectedAssetIds.Contains(id))
                     selectedAssetIds.Add(id);
             }
         }
@@ -507,7 +506,7 @@
         {
             foreach (var s in arr)
             {
-                if (int.TryParse(s, out var id))
+                if (int.TryParse(s, out var id) && !selectedAssetIds.Contains(id))
                     selectedAssetIds.Add(id);
             }
         }

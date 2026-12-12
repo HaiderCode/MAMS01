@@ -6,7 +6,7 @@
 
 <nav class="navbar navbar-expand-lg navbar-dark navbar-theme shadow fixed-top">
     <div class="container-fluid">
-        <a class="navbar-brand mb-2 ms-3" href="#">MAMS01</a>
+        <a class="navbar-brand mb-2 ms-3" href="/">MAMS01</a>
 
         <button class="navbar-toggler" type="button"
                 data-bs-toggle="collapse"
@@ -49,7 +49,7 @@
                 @if (isAuthenticated)
                 {
                     <li class="nav-item p-0">
-                        <NavLink class="nav-link d-flex" href="/">
+                        <NavLink class="nav-link d-flex" href="/" Match="NavLinkMatch.All">
                             <i class="bi bi-person-circle fs-5 lh-1 align-middle me-2"></i>
                             <span>Welcome, @userName</span>
                         </NavLink>
@@ -68,7 +68,7 @@
                 {
                     <li class="nav-item p-0">
                         <NavLink class="nav-link d-flex" href="/login">
-                            <i class="bi bi-box-arrow-right fs-5 lh-1 align-middle me-2"></i>
+                            <i class="bi bi-box-arrow-in-right fs-5 lh-1 align-middle me-2"></i>
                             <span>Login</span>
                         </NavLink>
                     </li>

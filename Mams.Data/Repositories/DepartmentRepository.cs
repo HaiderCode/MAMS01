@@ -17,7 +17,7 @@ public class DepartmentRepository(IDbContextFactory<MamsDbContext> contextFactor
 {
     public async Task<DepartmentReadDto> AddAsync(DepartmentCreateDto dto, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
 
         // Uniqueness check
         await UniquenessHelper.EnsureUniqueAsync(
@@ -34,7 +34,7 @@ public class DepartmentRepository(IDbContextFactory<MamsDbContext> contextFactor
 
     public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entity = await db.Departments.FindAsync([id], cancellationToken);
         if (entity is null) return false;
         db.Departments.Remove(entity);
@@ -44,7 +44,7 @@ public class DepartmentRepository(IDbContextFactory<MamsDbContext> contextFactor
 
     public async Task<List<DepartmentReadDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entities = await db.Departments
             .AsNoTracking()
             .OrderBy(d => d.Name).ToListAsync(cancellationToken);
@@ -54,7 +54,7 @@ public class DepartmentRepository(IDbContextFactory<MamsDbContext> contextFactor
 
     public async Task<DepartmentReadDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entity = await db.Departments
             .AsNoTracking()
             .SingleOrDefaultAsync(d => d.Id == id, cancellationToken);
@@ -64,7 +64,7 @@ public class DepartmentRepository(IDbContextFactory<MamsDbContext> contextFactor
 
     public async Task<DepartmentReadDto?> UpdateAsync(DepartmentUpdateDto dto, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var existing = await db.Departments.FindAsync([dto.Id], cancellationToken);
         if (existing is null) return null;
 
@@ -100,18 +100,11 @@ public class DepartmentRepository(IDbContextFactory<MamsDbContext> contextFactor
             Description = FormatTextHelper.NormalizeOptional(dto.Description)
         };
 
-        // Set properties specific to Create vs Update DTOs to delay validation until persistence
-        switch (dto)
+        // Set properties specific to Create DTO to delay validation until persistence
+        if (dto is DepartmentCreateDto createDto)
         {
-            case DepartmentCreateDto createDto:
-                entity.DepartmentRepresentativeEntityId = createDto.DepartmentRepresentativeId
-                    ?? throw new InvalidOperationException("Representative is required before persistence");
-                break;
-
-            case DepartmentUpdateDto updateDto:
-                entity.DepartmentRepresentativeEntityId = updateDto.DepartmentRepresentativeId;
-                entity.Id = updateDto.Id;
-                break;
+            entity.DepartmentRepresentativeEntityId = createDto.DepartmentRepresentativeId
+                ?? throw new InvalidOperationException("Representative is required before persistence");
         }
 
         return entity;

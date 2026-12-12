@@ -37,7 +37,7 @@
                     <div class="alert alert-warning">
                         <p><strong>Department Name:</strong> @(FormatTextHelper.ToTitleCase(deleteDto.Name))</p>
                         <p><strong>Description:</strong> @(FormatTextHelper.NormalizeOptional(deleteDto.Description))</p>
-                        <p><strong>Represntative:</strong> @(FormatTextHelper.ToTitleCase(representativeName))</p>
+                        <p><strong>Representative:</strong> @(FormatTextHelper.ToTitleCase(representativeName))</p>
 
                         <p>Are you sure you want to delete this department?</p>
                         <span><small class="text-muted text-danger">This process cannot be undone!</small></span>
@@ -195,7 +195,6 @@
                 textStyle = NormalizedMode is "edit" ? "text-primary" : "text-danger";
 
                 var exstingDep = await DepartmentService.GetDepartmentByIdAsync(user, Id.Value);
-                var existingRep = await DeptRepService.GetDepartmentRepresentativeByIdAsync(user, exstingDep.DepartmentRepresentativeId);
                 department = new DepartmentUpdateDto
                 {
                     Id = exstingDep.Id,
@@ -204,7 +203,19 @@
                     DepartmentRepresentativeId = exstingDep.DepartmentRepresentativeId,
                 };
 
-                representativeName = FormatTextHelper.ToTitleCase(existingRep.FullName);
+                representativeName = "N/A";
+                if (user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.DepartmentRepresentative.View))
+                {
+                    try
+                    {
+                        var existingRep = await DeptRepService.GetDepartmentRepresentativeByIdAsync(user, exstingDep.DepartmentRepresentativeId);
+                        representativeName = FormatTextHelper.ToTitleCase(existingRep.FullName);
+                    }
+                    catch
+                    {
+                        representativeName = "N/A";
+                    }
+                }
             }
             editContext = new EditContext(department);
         }

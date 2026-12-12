@@ -14,30 +14,12 @@ namespace Mams.Data.Repositories;
 /// </summary>
 public class UserRepository(IDbContextFactory<MamsDbContext> contextFactory) : IUserRepository
 {
-    public async Task<UserReadDto?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default)
-    {
-        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var user = await db.Users
-            .AsNoTracking()
-            .SingleOrDefaultAsync(u => u.EmailNormalized == normalizedEmail, cancellationToken);
-
-        if (user is null) return null;
-
-        return new UserReadDto
-        {
-            Id = user.Id,
-            FirstName = FormatTextHelper.NormalizeRequired(user.FirstName),
-            LastName = FormatTextHelper.NormalizeRequired(user.LastName),
-            Email = FormatTextHelper.NormalizeRequired(user.Email),
-            ActiveState = user.ActiveState,
-            UserConfirmed = user.UserConfirmed,
-            Title = FormatTextHelper.NormalizeOptional(user.Title),
-            Position = FormatTextHelper.NormalizeOptional(user.Position)
-        };
-    }
-
     public async Task<UserAuthorizationDto?> GetFullAuthUserAsync(string normalizedEmail, CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(normalizedEmail)) return null;
+
+        var emailKey = normalizedEmail.Trim().ToUpperInvariant();
+
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var user = await db.Users
             .Include(u => u.RoleEntity)
@@ -45,8 +27,9 @@ public class UserRepository(IDbContextFactory<MamsDbContext> contextFactory) : I
                     .ThenInclude(rp => rp.PermissionEntity)
             .Include(u => u.UserPermissionEntities)
                 .ThenInclude(up => up.PermissionEntity)
+            .AsSplitQuery()
             .AsNoTracking()
-            .SingleOrDefaultAsync(u => u.EmailNormalized == normalizedEmail, cancellationToken);
+            .SingleOrDefaultAsync(u => u.EmailNormalized == emailKey, cancellationToken);
 
         if (user is null) return null;
 
@@ -104,7 +87,7 @@ public class UserRepository(IDbContextFactory<MamsDbContext> contextFactory) : I
 
     public async Task<UserReadDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entity = await db.Users
             .AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -113,7 +96,7 @@ public class UserRepository(IDbContextFactory<MamsDbContext> contextFactory) : I
 
     public async Task<List<UserReadDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        await using var db = contextFactory.CreateDbContext();
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var entities = await db.Users
             .AsNoTracking()
             .ToListAsync(cancellationToken);
@@ -121,6 +104,13 @@ public class UserRepository(IDbContextFactory<MamsDbContext> contextFactory) : I
         return [.. entities.Select(MapToDto)];
     }
 
+    public async Task<int> GetActiveUserCountAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Users
+            .AsNoTracking()
+            .CountAsync(u => u.ActiveState && u.UserConfirmed, cancellationToken);
+    }
 
     private static UserReadDto MapToDto(UserEntity entity)
     {

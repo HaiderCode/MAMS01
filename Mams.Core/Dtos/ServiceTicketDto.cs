@@ -1,4 +1,4 @@
-﻿// ServiceTicketSto.cs
+﻿// ServiceTicketDto.cs
 
 using Mams.Core.Entities;
 

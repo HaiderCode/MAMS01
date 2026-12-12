@@ -53,5 +53,37 @@ public class MamsDbContext(DbContextOptions<MamsDbContext> options) : DbContext(
                 .HasForeignKey(up => up.PermissionEntityId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        // Case-insensitive collation for unique-indexed string columns in SQLite
+        modelBuilder.Entity<UserEntity>(b =>
+            b.Property(u => u.EmailNormalized).UseCollation("NOCASE"));
+        modelBuilder.Entity<RoleEntity>(b =>
+            b.Property(r => r.RoleName).UseCollation("NOCASE"));
+        modelBuilder.Entity<PermissionEntity>(b =>
+            b.Property(p => p.PermissionName).UseCollation("NOCASE"));
+        modelBuilder.Entity<DepartmentEntity>(b =>
+            b.Property(d => d.Name).UseCollation("NOCASE"));
+        modelBuilder.Entity<DepartmentRepresentativeEntity>(b =>
+            b.Property(dr => dr.FullName).UseCollation("NOCASE"));
+        modelBuilder.Entity<MedicalAssetEntity>(b =>
+        {
+            b.Property(m => m.Barcode).UseCollation("NOCASE");
+            b.Property(m => m.SerialNumber).UseCollation("NOCASE");
+        });
+        modelBuilder.Entity<LocationEntity>(b =>
+        {
+            b.Property(l => l.Building).UseCollation("NOCASE");
+            b.Property(l => l.Wing).UseCollation("NOCASE");
+            b.Property(l => l.Block).UseCollation("NOCASE");
+            b.Property(l => l.Floor).UseCollation("NOCASE");
+            b.Property(l => l.Room).UseCollation("NOCASE");
+        });
+        modelBuilder.Entity<DashboardEntity>(b =>
+        {
+            b.Property(d => d.Category).UseCollation("NOCASE");
+            b.Property(d => d.Label).UseCollation("NOCASE");
+            b.Property(d => d.Action).UseCollation("NOCASE");
+            b.Property(d => d.OwnerPermission).UseCollation("NOCASE");
+        });
     }
 }
