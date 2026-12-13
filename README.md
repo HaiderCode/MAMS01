@@ -1,6 +1,10 @@
-# MAMS01 — Medical Assets Management System (`v1.1.0`)
+# MAMS01 — Open-Source Medical Assets Management System (`v1.1.0`)
 
-**MAMS01 (Medical Assets Management System)** is a lightweight, open-source .NET 10 Blazor Server application built for hospitals, clinics, and biomedical engineering teams to manage medical equipment, departments, physical locations, user approvals, and service tickets from a single local SQLite deployment.
+**MAMS01 (Medical Assets Management System)** is a free, open-source .NET 10 Blazor Server hospital CMMS and biomedical asset management application built by [HaiderCode](https://haidercode.com/) for clinics, biomedical engineering teams, and healthcare IT departments. Manage clinical equipment inventories, hospital departments, physical locations, role-based user approvals, and biomedical service tickets from a single local SQLite WAL deployment.
+
+- **Product Overview:** [MAMS01 on HaiderCode](https://haidercode.com/products/mams-01/)
+- **Enterprise Cloud Edition:** [MAMS 02 Medical Assets Management ERP](https://mamserp.com/)
+- **Edition Comparison & Migration:** [MAMS01 vs. MAMS 02](https://mamserp.com/mams01-vs-mams02/)
 
 ---
 
@@ -9,11 +13,12 @@
 1. [What Is MAMS01?](#what-is-mams01)
 2. [How It Works](#how-it-works)
 3. [Key Benefits](#key-benefits)
-4. [Getting Started (Single PC)](#getting-started-single-pc)
-5. [Multi-User LAN Mode (Up to 5 PCs on Same Network)](#multi-user-lan-mode-up-to-5-pcs-on-same-network)
-6. [Default Seeded Accounts](#default-seeded-accounts)
-7. [Database Backup & Restore](#database-backup--restore)
-8. [Changelog & Version History (`v1.1.0`)](#changelog--version-history-v110)
+4. [MAMS01 (Open-Source) vs. MAMS 02 (Enterprise Cloud)](#mams01-open-source-vs-mams-02-enterprise-cloud)
+5. [Getting Started (Single PC)](#getting-started-single-pc)
+6. [Multi-User LAN Mode (Up to 5 PCs on Same Network)](#multi-user-lan-mode-up-to-5-pcs-on-same-network)
+7. [Default Seeded Accounts](#default-seeded-accounts)
+8. [Database Backup & Restore](#database-backup--restore)
+9. [Changelog & Version History (`v1.1.0`)](#changelog--version-history-v110)
 
 ---
 
@@ -70,6 +75,16 @@ MAMS01 provides a simple, clean, light-only Bootstrap Blue interface covering th
 - **Zero External Database Server**: SQLite runs embedded inside `Mams.UI/Data/mams.db`.
 - **100% Offline-Ready Light Bootstrap Blue UI**: Local Bootstrap 5 and Bootstrap Icons (`v1.13.1`) bundled in `Mams.UI/wwwroot/lib/` with a clean, consistent light theme.
 - **Multi-PC LAN Ready (Up to 5 Users)**: One host PC serves up to 5 simultaneous authenticated browser sessions across your local network.
+
+---
+
+## MAMS01 (Open-Source) vs. MAMS 02 (Enterprise Cloud)
+
+MAMS01 is the free, self-hosted open-source seed for small clinics and biomedical labs (up to 5 users on a local SQLite database). Multi-ward hospitals requiring unlimited users, isolated per-hospital cloud databases, QR Scan-to-Report, Preventive Maintenance & IEC 60601/62353 safety gates, OEM contracts, spare parts FIFO, and ISO 13485 / FDA 21 CFR Part 11 audit trails can step up to [MAMS 02](https://mamserp.com/).
+
+- Compare every capability side-by-side: [MAMS01 vs. MAMS 02 Comparison](https://mamserp.com/mams01-vs-mams02/)
+- Learn more about the open-source edition: [MAMS01 Product Page](https://haidercode.com/products/mams-01/)
+- Explore full clinical engineering ERP: [MAMS 02 (`mamserp.com`)](https://mamserp.com/)
 
 ---
 
@@ -189,7 +204,7 @@ Because SQLite runs in **WAL mode**, `Mams.UI/Data/` may contain `mams.db`, `mam
 
 ### `v1.0.2` — *SQLite WAL & 5-User LAN Edition*
 
-- Replaced SQL Server with embedded SQLite WAL (`Data/mams.db`), added 5-user concurrent session limit & LAN binding, bundled offline Bootstrap assets, fixed NuGet vulnerabilities, and removed `Build02` references.
+- Replaced SQL Server with embedded SQLite WAL (`Data/mams.db`), added 5-user concurrent session limit & LAN binding, bundled offline Bootstrap assets, fixed NuGet vulnerabilities, and standardized `MAMS01` branding.
 
 ### `v1.0.0` — *Initial Baseline*
 
