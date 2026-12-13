@@ -1,0 +1,511 @@
+@page "/tickets"
+@page "/tickets/new/{PreselectedAssetId:int}"
+@attribute [Authorize(Policy = PermissionsConstants.Tickets.View)]
+@inject AuthenticationStateProvider AuthStateProvider
+@inject ITicketService TicketService
+@inject IAssetService AssetService
+@inject IUserApprovalService UserApprovalService
+
+<PageTitle>Service Tickets — MAMS01</PageTitle>
+
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="bi bi-wrench-adjustable-circle text-primary me-2"></i>Service Tickets</h2>
+            <p class="text-muted mb-0">Report equipment issues, assign technicians, and complete repair workflows.</p>
+        </div>
+        @if (canCreate)
+        {
+            <button class="btn btn-primary" @onclick="() => OpenCreateModal()">
+                <i class="bi bi-plus-circle me-1"></i>New Ticket
+            </button>
+        }
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(statusMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @statusMessage
+            <button type="button" class="btn-close" @onclick="() => statusMessage = null"></button>
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @errorMessage
+            <button type="button" class="btn-close" @onclick="() => errorMessage = null"></button>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body border-bottom bg-white">
+            <div class="row g-2">
+                <div class="col-md-5">
+                    <input class="form-control" placeholder="Search ticket #, title, asset, or assignee..."
+                           @bind="searchTerm" @bind:event="oninput" @bind:after="LoadTicketsAsync" />
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" @bind="filterStatus" @bind:after="LoadTicketsAsync">
+                        <option value="">All Statuses</option>
+                        @foreach (var s in TicketConstants.Statuses.GetAll())
+                        {
+                            <option value="@s">@FormatHelper.SplitPascal(s)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <select class="form-select" @bind="filterPriority" @bind:after="LoadTicketsAsync">
+                        <option value="">All Priorities</option>
+                        @foreach (var p in TicketConstants.Priorities.GetAll())
+                        {
+                            <option value="@p">@p</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Ticket #</th>
+                        <th>Title</th>
+                        <th>Asset</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>Assigned To</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (tickets.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-5">
+                                <p class="mb-2">No service tickets match the current filter.</p>
+                                @if (canCreate)
+                                {
+                                    <button class="btn btn-sm btn-primary" @onclick="() => OpenCreateModal()">
+                                        <i class="bi bi-plus-circle me-1"></i>Create First Ticket
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var t in tickets)
+                        {
+                            <tr>
+                                <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">@t.TicketNumber</span></td>
+                                <td>
+                                    <div class="fw-semibold">@t.Title</div>
+                                    <div class="small text-muted">@FormatHelper.SplitPascal(t.Category)</div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">@t.AssetTag</div>
+                                    <div class="small text-muted">@t.AssetName</div>
+                                </td>
+                                <td><span class="badge @GetPriorityBadge(t.Priority)">@t.Priority</span></td>
+                                <td><span class="badge @GetStatusBadge(t.Status)">@FormatHelper.SplitPascal(t.Status)</span></td>
+                                <td>@(t.AssignedToName ?? "Unassigned")</td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenWorkflowModal(t)">
+                                        Manage
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@if (showCreateModal)
+{
+    <div class="modal fade show d-block modal-backdrop-custom" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content shadow">
+                <EditForm Model="createModel" OnValidSubmit="CreateTicketAsync">
+                    <DataAnnotationsValidator />
+                    <div class="modal-header">
+                        <h5 class="modal-title">Create Service Ticket</h5>
+                        <button type="button" class="btn-close" @onclick="() => showCreateModal = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Medical Asset</label>
+                                <InputSelect class="form-select" @bind-Value="createModel.MedicalAssetId">
+                                    <option value="0">-- Select Medical Asset --</option>
+                                    @foreach (var a in assets)
+                                    {
+                                        <option value="@a.Id">@a.AssetTag — @a.Name (@a.LocationDisplay)</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="@(() => createModel.MedicalAssetId)" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Ticket Title</label>
+                                <InputText class="form-control" @bind-Value="createModel.Title" placeholder="e.g., Power supply intermittent fault" />
+                                <ValidationMessage For="@(() => createModel.Title)" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Category</label>
+                                <InputSelect class="form-select" @bind-Value="createModel.Category">
+                                    @foreach (var c in TicketConstants.Categories.GetAll())
+                                    {
+                                        <option value="@c">@FormatHelper.SplitPascal(c)</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Priority</label>
+                                <InputSelect class="form-select" @bind-Value="createModel.Priority">
+                                    @foreach (var p in TicketConstants.Priorities.GetAll())
+                                    {
+                                        <option value="@p">@p</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Due Date</label>
+                                <InputDate class="form-control" @bind-Value="createModel.DueDate" />
+                            </div>
+                            @if (canAssign)
+                            {
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">Assign Technician (Optional)</label>
+                                    <InputSelect class="form-select" @bind-Value="createModel.AssignedToUserId">
+                                        <option value="">-- Leave Unassigned (New) --</option>
+                                        @foreach (var staff in activeUsers)
+                                        {
+                                            <option value="@staff.Id">@staff.FullName (@staff.RoleName)</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+                            }
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Description</label>
+                                <InputTextArea class="form-control" rows="3" @bind-Value="createModel.Description" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="() => showCreateModal = false">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Submit Ticket</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@if (selectedTicket is not null)
+{
+    <div class="modal fade show d-block modal-backdrop-custom" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content shadow">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title mb-0">@selectedTicket.TicketNumber — @selectedTicket.Title</h5>
+                        <small class="text-muted">Asset: @selectedTicket.AssetTag (@selectedTicket.AssetName)</small>
+                    </div>
+                    <button type="button" class="btn-close" @onclick="() => selectedTicket = null"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <span class="badge @GetStatusBadge(selectedTicket.Status)">Status: @FormatHelper.SplitPascal(selectedTicket.Status)</span>
+                        <span class="badge @GetPriorityBadge(selectedTicket.Priority)">Priority: @selectedTicket.Priority</span>
+                        <span class="badge bg-light text-dark border">Reported by: @selectedTicket.ReportedByName</span>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(selectedTicket.Description))
+                    {
+                        <div class="p-3 bg-light rounded border mb-3">
+                            <div class="small fw-semibold text-muted mb-1">Issue Description</div>
+                            <div>@selectedTicket.Description</div>
+                        </div>
+                    }
+
+                    @if (canAssign)
+                    {
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <label class="form-label fw-semibold">Assign Technician</label>
+                                <div class="input-group">
+                                    <select class="form-select" @bind="assignUserIdInput">
+                                        <option value="0">-- Unassigned --</option>
+                                        @foreach (var staff in activeUsers)
+                                        {
+                                            <option value="@staff.Id">@staff.FullName (@staff.RoleName)</option>
+                                        }
+                                    </select>
+                                    <button class="btn btn-outline-primary" @onclick="AssignAsync">Assign</button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (canResolve)
+                    {
+                        <div class="card mb-3">
+                            <div class="card-header bg-white fw-semibold text-primary">Workflow Actions</div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">Work / Resolution Notes</label>
+                                    <textarea class="form-control" rows="2" @bind="resolutionNotesInput"
+                                              placeholder="Enter diagnostic findings or resolution details..."></textarea>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    @if (selectedTicket.Status is TicketConstants.Statuses.New or TicketConstants.Statuses.Assigned or TicketConstants.Statuses.OnHold)
+                                    {
+                                        <button class="btn btn-primary btn-sm" @onclick="StartWorkAsync">
+                                            <i class="bi bi-play-fill me-1"></i>Start Work
+                                        </button>
+                                    }
+                                    @if (selectedTicket.Status is TicketConstants.Statuses.Assigned or TicketConstants.Statuses.InProgress)
+                                    {
+                                        <button class="btn btn-warning btn-sm" @onclick="HoldAsync">
+                                            <i class="bi bi-pause-fill me-1"></i>Put On Hold
+                                        </button>
+                                    }
+                                    @if (selectedTicket.Status is not TicketConstants.Statuses.Resolved and not TicketConstants.Statuses.Closed)
+                                    {
+                                        <button class="btn btn-success btn-sm" @onclick="ResolveAsync">
+                                            <i class="bi bi-check-circle me-1"></i>Mark Resolved
+                                        </button>
+                                    }
+                                    @if (selectedTicket.Status == TicketConstants.Statuses.Resolved)
+                                    {
+                                        <button class="btn btn-dark btn-sm" @onclick="CloseAsync">
+                                            <i class="bi bi-archive me-1"></i>Close Ticket
+                                        </button>
+                                    }
+                                    @if (selectedTicket.Status is TicketConstants.Statuses.Resolved or TicketConstants.Statuses.Closed)
+                                    {
+                                        <button class="btn btn-outline-primary btn-sm" @onclick="ReopenAsync">
+                                            <i class="bi bi-arrow-counterclockwise me-1"></i>Reopen
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(selectedTicket.ResolutionNotes))
+                    {
+                        <div class="p-3 bg-success-subtle rounded border border-success-subtle">
+                            <div class="small fw-semibold text-success mb-1">Latest Notes</div>
+                            <div>@selectedTicket.ResolutionNotes</div>
+                        </div>
+                    }
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <div>
+                        @if (canDelete)
+                        {
+                            <button class="btn btn-outline-danger btn-sm" @onclick="DeleteSelectedAsync">
+                                <i class="bi bi-trash me-1"></i>Delete Ticket
+                            </button>
+                        }
+                    </div>
+                    <button class="btn btn-secondary" @onclick="() => selectedTicket = null">Close Window</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int? PreselectedAssetId { get; set; }
+
+    private List<TicketDto> tickets = [];
+    private List<AssetDto> assets = [];
+    private List<UserSummaryDto> activeUsers = [];
+
+    private string searchTerm = string.Empty;
+    private string filterStatus = string.Empty;
+    private string filterPriority = string.Empty;
+
+    private bool canCreate;
+    private bool canAssign;
+    private bool canResolve;
+    private bool canDelete;
+    private string? statusMessage;
+    private string? errorMessage;
+
+    private bool showCreateModal;
+    private TicketCreateDto createModel = new();
+
+    private TicketDto? selectedTicket;
+    private int assignUserIdInput;
+    private string resolutionNotesInput = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        bool isAdmin = user.IsInRole(RolesConstants.Admin);
+        canCreate = isAdmin || user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Tickets.Create);
+        canAssign = isAdmin || user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Tickets.Assign);
+        canResolve = isAdmin || user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Tickets.Resolve);
+        canDelete = isAdmin || user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Tickets.Delete);
+
+        assets = await AssetService.GetAssetsAsync();
+        activeUsers = await UserApprovalService.GetTechniciansAndStaffAsync();
+        await LoadTicketsAsync();
+
+        if (PreselectedAssetId is > 0 && canCreate)
+        {
+            OpenCreateModal(PreselectedAssetId.Value);
+        }
+    }
+
+    private async Task LoadTicketsAsync()
+    {
+        tickets = await TicketService.GetTicketsAsync(
+            searchTerm,
+            string.IsNullOrWhiteSpace(filterStatus) ? null : filterStatus,
+            string.IsNullOrWhiteSpace(filterPriority) ? null : filterPriority);
+    }
+
+    private void OpenCreateModal(int? assetId = null)
+    {
+        createModel = new TicketCreateDto
+        {
+            MedicalAssetId = assetId ?? 0
+        };
+        showCreateModal = true;
+    }
+
+    private async Task CreateTicketAsync()
+    {
+        statusMessage = errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err, _) = await TicketService.CreateTicketAsync(user, createModel);
+        if (ok)
+        {
+            showCreateModal = false;
+            statusMessage = "Service ticket created.";
+            await LoadTicketsAsync();
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+
+    private void OpenWorkflowModal(TicketDto ticket)
+    {
+        selectedTicket = ticket;
+        assignUserIdInput = ticket.AssignedToUserId ?? 0;
+        resolutionNotesInput = ticket.ResolutionNotes ?? string.Empty;
+    }
+
+    private async Task RefreshSelectedAsync(int id, string message)
+    {
+        statusMessage = message;
+        await LoadTicketsAsync();
+        selectedTicket = tickets.FirstOrDefault(t => t.Id == id);
+    }
+
+    private async Task AssignAsync()
+    {
+        if (selectedTicket is null) return;
+        errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await TicketService.AssignTicketAsync(user, selectedTicket.Id, assignUserIdInput > 0 ? assignUserIdInput : null);
+        if (ok) await RefreshSelectedAsync(selectedTicket.Id, "Ticket assignment updated.");
+        else errorMessage = err;
+    }
+
+    private async Task StartWorkAsync()
+    {
+        if (selectedTicket is null) return;
+        errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await TicketService.StartWorkAsync(user, selectedTicket.Id);
+        if (ok) await RefreshSelectedAsync(selectedTicket.Id, "Ticket moved to In Progress.");
+        else errorMessage = err;
+    }
+
+    private async Task HoldAsync()
+    {
+        if (selectedTicket is null) return;
+        errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await TicketService.PutOnHoldAsync(user, selectedTicket.Id, resolutionNotesInput);
+        if (ok) await RefreshSelectedAsync(selectedTicket.Id, "Ticket placed On Hold.");
+        else errorMessage = err;
+    }
+
+    private async Task ResolveAsync()
+    {
+        if (selectedTicket is null) return;
+        errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await TicketService.ResolveTicketAsync(user, selectedTicket.Id, resolutionNotesInput);
+        if (ok) await RefreshSelectedAsync(selectedTicket.Id, "Ticket marked as Resolved.");
+        else errorMessage = err;
+    }
+
+    private async Task CloseAsync()
+    {
+        if (selectedTicket is null) return;
+        errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await TicketService.CloseTicketAsync(user, selectedTicket.Id);
+        if (ok) await RefreshSelectedAsync(selectedTicket.Id, "Ticket Closed.");
+        else errorMessage = err;
+    }
+
+    private async Task ReopenAsync()
+    {
+        if (selectedTicket is null) return;
+        errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await TicketService.ReopenTicketAsync(user, selectedTicket.Id);
+        if (ok) await RefreshSelectedAsync(selectedTicket.Id, "Ticket reopened.");
+        else errorMessage = err;
+    }
+
+    private async Task DeleteSelectedAsync()
+    {
+        if (selectedTicket is null) return;
+        errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await TicketService.DeleteTicketAsync(user, selectedTicket.Id);
+        if (ok)
+        {
+            selectedTicket = null;
+            statusMessage = "Ticket deleted.";
+            await LoadTicketsAsync();
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+
+    private static string GetPriorityBadge(string priority) => priority switch
+    {
+        TicketConstants.Priorities.Critical => "bg-danger",
+        TicketConstants.Priorities.High => "bg-warning text-dark",
+        TicketConstants.Priorities.Medium => "bg-info text-dark",
+        _ => "bg-secondary"
+    };
+
+    private static string GetStatusBadge(string status) => status switch
+    {
+        TicketConstants.Statuses.New => "bg-primary",
+        TicketConstants.Statuses.Assigned => "bg-info text-dark",
+        TicketConstants.Statuses.InProgress => "bg-warning text-dark",
+        TicketConstants.Statuses.OnHold => "bg-secondary",
+        TicketConstants.Statuses.Resolved => "bg-success",
+        TicketConstants.Statuses.Closed => "bg-dark",
+        _ => "bg-secondary"
+    };
+}

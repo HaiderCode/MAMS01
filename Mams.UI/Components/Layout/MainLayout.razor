@@ -1,60 +1,18 @@
-@* MainLayout.razor *@
-
-@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
-
 @inherits LayoutComponentBase
-@inject ProtectedLocalStorage localStorage
 
-<div class="page @currentTheme">
-    <NavMenu OnThemeSelected="SetTheme" CurrentTheme="@currentTheme" />
-    <main class="container-fluid mt-5">
+<div class="min-vh-100 d-flex flex-column bg-light">
+    <NavMenu />
+    <main class="container-fluid px-4 mams-main flex-grow-1">
         @Body
     </main>
+    <footer class="border-top bg-white py-2 px-4 text-muted small d-flex justify-content-between align-items-center">
+        <span><strong>MAMS01</strong> — Open-Source Medical Assets Management System</span>
+        <span>Version 1.1.0 &bull; Local SQLite WAL</span>
+    </footer>
 </div>
 
-<!-- Error UI -->
-<div id="blazor-error-ui" data-nosnippet class="alert alert-danger fixed-bottom mb-0">
+<div id="blazor-error-ui" data-nosnippet class="alert alert-danger mb-0 rounded-0 shadow">
     An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+    <a href="." class="alert-link ms-2">Reload</a>
+    <span class="dismiss">&times;</span>
 </div>
-
-@code {
-    private string currentTheme = "theme-standard";
-    private bool _initialized;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender && !_initialized)
-        {
-            _initialized = true;
-            try
-            {
-                var result = await localStorage.GetAsync<string>("currentTheme");
-                if (result.Success && !string.IsNullOrEmpty(result.Value))
-                {
-                    currentTheme = result.Value;
-                    StateHasChanged();
-                }
-            }
-            catch
-            {
-                // Ignore ProtectedLocalStorage errors (e.g., corrupted data or disconnected circuit)
-            }
-        }
-    }
-
-    private async Task SetTheme(string theme)
-    {
-        currentTheme = $"theme-{theme}";
-        try
-        {
-            await localStorage.SetAsync("currentTheme", currentTheme);
-        }
-        catch
-        {
-            // Ignore ProtectedLocalStorage errors
-        }
-        StateHasChanged();
-    }
-}

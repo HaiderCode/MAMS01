@@ -1,26 +1,20 @@
-// RoleEntity.cs
-
-using Microsoft.EntityFrameworkCore;
-
 using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Mams.Core.Entities;
 
-/// <summary>
-/// Represents a role (e.g., Admin, Superuser, User).
-/// Roles group permissions and can be assigned to users.
-/// </summary>
-[Index(nameof(RoleName), IsUnique = true)]
+[Index(nameof(Name), IsUnique = true)]
 public class RoleEntity
 {
     [Key]
     public int Id { get; set; }
 
-    [Required, MaxLength(50)]
-    public string RoleName { get; set; } = string.Empty;
+    [Required, StringLength(50)]
+    public string Name { get; set; } = string.Empty;
 
-    // Navigation properties
-    public ICollection<UserEntity> UserEntities { get; set; } = [];
+    [StringLength(250)]
+    public string? Description { get; set; }
 
-    public ICollection<RolePermissionEntity> RolePermissionEntities { get; set; } = [];
+    public ICollection<RolePermissionEntity> RolePermissions { get; set; } = [];
+    public ICollection<UserEntity> Users { get; set; } = [];
 }

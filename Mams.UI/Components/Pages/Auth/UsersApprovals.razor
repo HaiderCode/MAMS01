@@ -1,0 +1,324 @@
+@page "/users"
+@page "/approvals"
+@attribute [Authorize(Policy = PermissionsConstants.Users.View)]
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IUserApprovalService UserApprovalService
+
+<PageTitle>Users &amp; Approvals — MAMS01</PageTitle>
+
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="bi bi-people text-primary me-2"></i>Users &amp; Approvals</h2>
+            <p class="text-muted mb-0">Approve new registrations, assign roles, and enforce the 5-user LAN license cap.</p>
+        </div>
+        <span class="badge bg-primary fs-6 px-3 py-2">
+            Active Accounts: @activeUserCount / @UserApprovalService.MaxActiveUsers
+        </span>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(statusMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @statusMessage
+            <button type="button" class="btn-close" @onclick="() => statusMessage = null"></button>
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @errorMessage
+            <button type="button" class="btn-close" @onclick="() => errorMessage = null"></button>
+        </div>
+    }
+
+    @if (pendingUsers.Count > 0)
+    {
+        <div class="card shadow-sm border-warning mb-4">
+            <div class="card-header bg-warning-subtle fw-semibold">
+                <i class="bi bi-hourglass-split me-2"></i>Pending Registrations (@pendingUsers.Count)
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Full Name</th>
+                            <th>Email</th>
+                            <th>Job Title</th>
+                            <th>Requested</th>
+                            <th>Assign Role</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in pendingUsers)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@u.FullName</td>
+                                <td>@u.Email</td>
+                                <td>@(u.JobTitle ?? "—")</td>
+                                <td>@u.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                <td style="max-width: 180px;">
+                                    <select class="form-select form-select-sm" @bind="selectedRoles[u.Id]">
+                                        @foreach (var r in RolesConstants.GetAll())
+                                        {
+                                            <option value="@r">@r</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td class="text-end">
+                                    @if (canApprove)
+                                    {
+                                        <button class="btn btn-sm btn-success me-1" @onclick="() => ApproveAsync(u.Id)">
+                                            <i class="bi bi-check-lg me-1"></i>Approve
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => RejectAsync(u.Id)">
+                                            <i class="bi bi-x-lg me-1"></i>Reject
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold text-primary">
+            All User Accounts (@allUsers.Count)
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        @if (canManage)
+                        {
+                            <th class="text-end">Actions</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in allUsers)
+                    {
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">@u.FullName</div>
+                                @if (!string.IsNullOrWhiteSpace(u.JobTitle))
+                                {
+                                    <div class="small text-muted">@u.JobTitle</div>
+                                }
+                            </td>
+                            <td>@u.Email</td>
+                            <td style="max-width: 170px;">
+                                @if (canManage && u.IsApproved)
+                                {
+                                    <select class="form-select form-select-sm"
+                                            value="@u.RoleName"
+                                            @onchange="e => ChangeRoleAsync(u.Id, e.Value?.ToString())">
+                                        @foreach (var r in RolesConstants.GetAll())
+                                        {
+                                            <option value="@r">@r</option>
+                                        }
+                                    </select>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary text-uppercase">@u.RoleName</span>
+                                }
+                            </td>
+                            <td>
+                                @if (u.ApprovalStatus == "Pending")
+                                {
+                                    <span class="badge bg-warning text-dark">Pending Approval</span>
+                                }
+                                else if (u.ApprovalStatus == "Rejected")
+                                {
+                                    <span class="badge bg-danger">Rejected</span>
+                                }
+                                else if (u.IsActive)
+                                {
+                                    <span class="badge bg-success">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Inactive</span>
+                                }
+                            </td>
+                            @if (canManage)
+                            {
+                                <td class="text-end">
+                                    @if (u.IsApproved)
+                                    {
+                                        <button class="btn btn-sm @(u.IsActive ? "btn-outline-secondary" : "btn-outline-success") me-1"
+                                                @onclick="() => ToggleActiveAsync(u.Id)">
+                                            @(u.IsActive ? "Deactivate" : "Activate")
+                                        </button>
+                                    }
+                                    <button class="btn btn-sm btn-outline-primary"
+                                            @onclick="() => OpenResetPasswordModal(u)">
+                                        Reset Password
+                                    </button>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@if (resetTargetUser is not null)
+{
+    <div class="modal fade show d-block modal-backdrop-custom" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title">Reset Password — @resetTargetUser.FullName</h5>
+                    <button type="button" class="btn-close" @onclick="() => resetTargetUser = null"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label fw-semibold">New Password</label>
+                    <input type="password" class="form-control" @bind="newPasswordInput" />
+                    <div class="form-text">Min 8 characters, uppercase, lowercase, and a number.</div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="() => resetTargetUser = null">Cancel</button>
+                    <button class="btn btn-primary" @onclick="ConfirmResetPasswordAsync">Update Password</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<UserSummaryDto> allUsers = [];
+    private List<UserSummaryDto> pendingUsers = [];
+    private readonly Dictionary<int, string> selectedRoles = [];
+    private int activeUserCount;
+    private bool canApprove;
+    private bool canManage;
+    private string? statusMessage;
+    private string? errorMessage;
+
+    private UserSummaryDto? resetTargetUser;
+    private string newPasswordInput = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        canApprove = user.IsInRole(RolesConstants.Admin) ||
+                     user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Users.Approve);
+        canManage = user.IsInRole(RolesConstants.Admin) ||
+                    user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Users.Manage);
+
+        await LoadUsersAsync();
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        allUsers = await UserApprovalService.GetAllUsersAsync(user);
+        activeUserCount = await UserApprovalService.GetActiveUserCountAsync();
+        pendingUsers = allUsers.Where(u => u.ApprovalStatus == "Pending").ToList();
+        foreach (var u in pendingUsers)
+        {
+            selectedRoles.TryAdd(u.Id, RolesConstants.User);
+        }
+    }
+
+    private async Task ApproveAsync(int userId)
+    {
+        statusMessage = errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var role = selectedRoles.GetValueOrDefault(userId, RolesConstants.User);
+        var (ok, err) = await UserApprovalService.ApproveUserAsync(user, userId, role);
+        if (ok)
+        {
+            statusMessage = "User approved and activated.";
+            await LoadUsersAsync();
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+
+    private async Task RejectAsync(int userId)
+    {
+        statusMessage = errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await UserApprovalService.RejectUserAsync(user, userId, "Rejected by administrator.");
+        if (ok)
+        {
+            statusMessage = "Registration rejected.";
+            await LoadUsersAsync();
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+
+    private async Task ToggleActiveAsync(int userId)
+    {
+        statusMessage = errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await UserApprovalService.ToggleActiveAsync(user, userId);
+        if (ok)
+        {
+            statusMessage = "Account status updated.";
+            await LoadUsersAsync();
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+
+    private async Task ChangeRoleAsync(int userId, string? roleName)
+    {
+        if (string.IsNullOrWhiteSpace(roleName)) return;
+        statusMessage = errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await UserApprovalService.ChangeRoleAsync(user, userId, roleName);
+        if (ok)
+        {
+            statusMessage = "Role updated.";
+            await LoadUsersAsync();
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+
+    private void OpenResetPasswordModal(UserSummaryDto target)
+    {
+        resetTargetUser = target;
+        newPasswordInput = string.Empty;
+    }
+
+    private async Task ConfirmResetPasswordAsync()
+    {
+        if (resetTargetUser is null) return;
+        statusMessage = errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await UserApprovalService.ResetPasswordAsync(user, resetTargetUser.Id, newPasswordInput);
+        if (ok)
+        {
+            statusMessage = $"Password updated for {resetTargetUser.FullName}.";
+            resetTargetUser = null;
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+}

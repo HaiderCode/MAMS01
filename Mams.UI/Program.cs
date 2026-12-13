@@ -1,16 +1,10 @@
-// Program.cs (Mams.UI)
-
 using System.Security.Claims;
-
 using Mams.Core.Constants;
 using Mams.Data;
-using Mams.Data.IRepositories;
-using Mams.Data.Repositories;
 using Mams.Data.Services;
 using Mams.Service.Interfaces;
 using Mams.Service.Services;
 using Mams.UI.Components;
-
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Data.Sqlite;
@@ -20,6 +14,7 @@ namespace Mams.UI;
 
 /// <summary>
 /// Application entry point and host configuration.
+/// Preserves local SQLite WAL database + 5-user secure LAN hosting.
 /// </summary>
 public static class Program
 {
@@ -28,9 +23,6 @@ public static class Program
         BuildMamsApp(args).Run();
     }
 
-    /// <summary>
-    /// Builds and configures the MAMS web application for either standalone web hosting or the desktop shell.
-    /// </summary>
     public static WebApplication BuildMamsApp(string[] args, string? baseDirectoryOverride = null)
     {
         var builder = string.IsNullOrWhiteSpace(baseDirectoryOverride)
@@ -45,11 +37,9 @@ public static class Program
             ? builder.Environment.ContentRootPath
             : Path.GetFullPath(baseDirectoryOverride);
 
-        // Blazor + Razor Components
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents();
 
-        // Controllers (API endpoints for Auth, etc. with antiforgery filter support)
         builder.Services.AddControllersWithViews();
 
         var rawConnectionString = builder.Configuration.GetConnectionString("MamsDbConnection");
@@ -74,20 +64,20 @@ public static class Program
         }
 
         var resolvedConnectionString = sqliteBuilder.ToString();
-        builder.Services.AddDbContextFactory<MamsDbContext>(options =>
-            options.UseSqlite(resolvedConnectionString));
+        builder.Services.AddSingleton<SqlitePragmaConnectionInterceptor>();
+        builder.Services.AddDbContextFactory<MamsDbContext>((sp, options) =>
+            options.UseSqlite(resolvedConnectionString)
+                   .AddInterceptors(sp.GetRequiredService<SqlitePragmaConnectionInterceptor>()));
 
-        // Hosted services (startup tasks)
         builder.Services.AddHostedService<DatabaseInitializerService>();
 
-        // Antiforgery: register service so server can validate tokens in controllers/actions.
         builder.Services.AddAntiforgery(options =>
         {
             options.HeaderName = "X-CSRF-TOKEN";
             options.Cookie.SameSite = SameSiteMode.Lax;
         });
 
-        // Authentication & Authorization (cookie-based + concurrent session enforcement)
+        // Cookie authentication + 5-user simultaneous session enforcement
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
             {
@@ -97,6 +87,8 @@ public static class Program
                 options.AccessDeniedPath = "/accessdenied";
                 options.ExpireTimeSpan = TimeSpan.FromMinutes(60);
                 options.SlidingExpiration = true;
+                options.Cookie.HttpOnly = true;
+                options.Cookie.IsEssential = true;
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
                 options.Events = new CookieAuthenticationEvents
@@ -137,38 +129,27 @@ public static class Program
                 };
             });
 
-        // Authorization policies (permissions)
+        // Granular permission policies (Admin passes all)
         var authBuilder = builder.Services.AddAuthorizationBuilder();
         foreach (var permission in PermissionsConstants.GetAll())
         {
-            authBuilder.AddPolicy(permission, policy =>
-            {
-                policy.RequireClaim(ClaimTypesConstants.Permission, permission);
-            });
+            authBuilder.AddPolicy(permission, policy => policy.RequireAssertion(ctx =>
+                ctx.User.Identity is { IsAuthenticated: true } &&
+                ctx.User.HasClaim(ClaimTypesConstants.IsActive, "true") &&
+                ctx.User.HasClaim(ClaimTypesConstants.IsApproved, "true") &&
+                (ctx.User.IsInRole(RolesConstants.Admin) ||
+                 ctx.User.HasClaim(ClaimTypesConstants.Permission, permission))));
         }
 
         // Application Services
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton<IConcurrentSessionService, ConcurrentSessionService>();
+        builder.Services.AddSingleton<IPasswordHasherService, PasswordHasherService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
-        builder.Services.AddHttpClient<IBootstrapIconService, BootstrapIconService>();
-        builder.Services.AddScoped<IDashboardService, DashboardService>();
-        builder.Services.AddScoped<IDepartmentRepresentativeService, DepartmentRepresentativeService>();
-        builder.Services.AddScoped<IDepartmentService, DepartmentService>();
-        builder.Services.AddScoped<IPasswordHasherService, PasswordHasherService>();
+        builder.Services.AddScoped<IUserApprovalService, UserApprovalService>();
         builder.Services.AddScoped<ILocationService, LocationService>();
-        builder.Services.AddScoped<IMedicalAssetService, MedicalAssetService>();
-        builder.Services.AddScoped<IServiceTicketService, ServiceTicketService>();
-        builder.Services.AddScoped<IUserService, UserService>();
-
-        // Repositories
-        builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
-        builder.Services.AddScoped<IDepartmentRepository, DepartmentRepository>();
-        builder.Services.AddScoped<IDepartmentRepresentativeRepository, DepartmentRepresentativeRepository>();
-        builder.Services.AddScoped<IUserRepository, UserRepository>();
-        builder.Services.AddScoped<ILocationRepository, LocationRepository>();
-        builder.Services.AddScoped<IMedicalAssetRepository, MedicalAssetRepository>();
-        builder.Services.AddScoped<IServiceTicketRepository, ServiceTicketRepository>();
+        builder.Services.AddScoped<IAssetService, AssetService>();
+        builder.Services.AddScoped<ITicketService, TicketService>();
 
         var configuredUrls = builder.Configuration[WebHostDefaults.ServerUrlsKey]
             ?? builder.Configuration["urls"];
@@ -194,7 +175,6 @@ public static class Program
 
         var app = builder.Build();
 
-        // Middleware pipeline
         if (!app.Environment.IsDevelopment())
         {
             app.UseExceptionHandler("/Error", createScopeForErrors: true);
@@ -210,20 +190,12 @@ public static class Program
             app.UseHttpsRedirection();
         }
 
-        // Authentication + Authorization
         app.UseAuthentication();
         app.UseAuthorization();
-
-        // Antiforgery middleware is required when endpoints/components carry antiforgery metadata.
         app.UseAntiforgery();
 
-        // Static assets
         app.MapStaticAssets();
-
-        // Map controllers (Auth endpoints)
         app.MapControllers();
-
-        // Map Blazor components
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode();
 

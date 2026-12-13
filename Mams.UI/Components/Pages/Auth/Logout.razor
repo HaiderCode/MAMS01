@@ -1,42 +1,27 @@
-@* Logout.razor *@
 @page "/logout"
 @inject AuthenticationStateProvider AuthStateProvider
 
-<PageTitle>Logout</PageTitle>
+<PageTitle>Logout — MAMS01</PageTitle>
 
-<div class="container mt-5">
-    <div class="row justify-content-center min-vh-100">
-        <div class="col-12 col-md-8">
-            <div class="card shadow-sm p-4">
-                <div class="text-center mb-4">
-                    <h3 class="fw-bold text-danger">Logout</h3>
-                    <p class="text-muted">
-                        @if (isAuthenticated)
-                        {
-                            <span>You are signed in as <strong>@userName</strong></span>
-                        }
-                        else
-                        {
-                            <span>You are not currently signed in</span>
-                        }
-                    </p>
-                </div>
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-6 col-lg-5">
+            <div class="card shadow-sm p-4 text-center">
+                <i class="bi bi-box-arrow-right text-danger display-6 d-block mb-2"></i>
+                <h3 class="fw-bold mb-2">Sign Out</h3>
+
                 @if (isAuthenticated)
                 {
+                    <p class="text-muted mb-4">You are signed in as <strong>@userName</strong>.</p>
                     <form method="post" action="/api/auth/logout">
                         <AntiforgeryToken />
-                        <button type="submit" class="btn btn-danger w-100">
-                            <i class="bi bi-box-arrow-right me-2"></i>
-                            Logout
-                        </button>
+                        <button type="submit" class="btn btn-danger w-100">Confirm Sign Out</button>
                     </form>
                 }
                 else
                 {
-                    <a class="btn btn-outline-primary w-100 mt-3" href="/login">
-                        <i class="bi bi-box-arrow-in-right me-2"></i>
-                        Return to Login
-                    </a>
+                    <p class="text-muted mb-4">You are not currently signed in.</p>
+                    <a class="btn btn-primary w-100" href="/login">Go to Sign In</a>
                 }
             </div>
         </div>
@@ -49,18 +34,8 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-        var user = authState.User;
-
-        if (user.Identity is { IsAuthenticated: true })
-        {
-            isAuthenticated = true;
-            userName = user.Identity?.Name ?? "User";
-        }
-        else
-        {
-            isAuthenticated = false;
-            userName = null;
-        }
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        isAuthenticated = user.Identity?.IsAuthenticated == true;
+        userName = user.Identity?.Name;
     }
 }

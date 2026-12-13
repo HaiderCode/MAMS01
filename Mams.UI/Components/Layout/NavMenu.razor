@@ -1,12 +1,12 @@
-@* NavMenu.razor *@
-
-@using Microsoft.AspNetCore.Components.Authorization
 @implements IDisposable
 @inject AuthenticationStateProvider AuthStateProvider
 
-<nav class="navbar navbar-expand-lg navbar-dark navbar-theme shadow fixed-top">
-    <div class="container-fluid">
-        <a class="navbar-brand mb-2 ms-3" href="/">MAMS01</a>
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm fixed-top">
+    <div class="container-fluid px-4">
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/">
+            <i class="bi bi-hospital"></i>
+            <span>MAMS01</span>
+        </a>
 
         <button class="navbar-toggler" type="button"
                 data-bs-toggle="collapse"
@@ -18,47 +18,64 @@
         </button>
 
         <div class="collapse navbar-collapse" id="mamsNav">
-            <ul class="navbar-nav mx-auto">
-                <li class="nav-item p-0">
-                    <NavLink class="nav-link d-flex" href="/" Match="NavLinkMatch.All">
-                        <i class="bi bi-house-door fs-5 lh-1 align-middle me-2"></i>
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item">
+                    <NavLink class="nav-link d-flex align-items-center gap-1" href="/" Match="NavLinkMatch.All">
+                        <i class="bi bi-house-door"></i>
                         <span>Home</span>
                     </NavLink>
                 </li>
-                <li class="nav-item p-0">
-                    <NavLink class="nav-link d-flex" href="/user/dashboard" Match="NavLinkMatch.All">
-                        <i class="bi bi-speedometer2 fs-5 lh-1 align-middle me-2"></i>
-                        <span>Dashboard</span>
-                    </NavLink>
-                </li>
-                <li class="nav-item p-0">
-                    <NavLink class="nav-link d-flex" href="/settings">
-                        <i class="bi bi-gear fs-5 lh-1 align-middle me-2"></i>
-                        <span>Settings</span>
-                    </NavLink>
-                </li>
-                <li class="nav-item p-0">
-                    <NavLink class="nav-link d-flex" href="/reports">
-                        <i class="bi bi-bar-chart fs-5 lh-1 align-middle me-2"></i>
-                        <span>Reports</span>
-                    </NavLink>
-                </li>
-            </ul>
 
-            <ul class="navbar-nav ms-auto">
                 @if (isAuthenticated)
                 {
-                    <li class="nav-item p-0">
-                        <NavLink class="nav-link d-flex" href="/" Match="NavLinkMatch.All">
-                            <i class="bi bi-person-circle fs-5 lh-1 align-middle me-2"></i>
-                            <span>Welcome, @userName</span>
+                    <li class="nav-item">
+                        <NavLink class="nav-link d-flex align-items-center gap-1" href="/assets">
+                            <i class="bi bi-cpu"></i>
+                            <span>Assets</span>
                         </NavLink>
                     </li>
-                    <li class="nav-item p-0">
+                    <li class="nav-item">
+                        <NavLink class="nav-link d-flex align-items-center gap-1" href="/tickets">
+                            <i class="bi bi-wrench-adjustable-circle"></i>
+                            <span>Tickets</span>
+                        </NavLink>
+                    </li>
+                    <li class="nav-item">
+                        <NavLink class="nav-link d-flex align-items-center gap-1" href="/locations">
+                            <i class="bi bi-building"></i>
+                            <span>Locations</span>
+                        </NavLink>
+                    </li>
+                    @if (canViewUsers)
+                    {
+                        <li class="nav-item">
+                            <NavLink class="nav-link d-flex align-items-center gap-1" href="/users">
+                                <i class="bi bi-people"></i>
+                                <span>Users &amp; Approvals</span>
+                            </NavLink>
+                        </li>
+                    }
+                }
+            </ul>
+
+            <ul class="navbar-nav ms-auto align-items-lg-center gap-1">
+                @if (isAuthenticated)
+                {
+                    <li class="nav-item">
+                        <NavLink class="nav-link d-flex align-items-center gap-1" href="/profile">
+                            <i class="bi bi-person-circle"></i>
+                            <span>@userName</span>
+                            @if (!string.IsNullOrWhiteSpace(userRole))
+                            {
+                                <span class="badge bg-light text-primary ms-1 text-uppercase">@userRole</span>
+                            }
+                        </NavLink>
+                    </li>
+                    <li class="nav-item">
                         <form method="post" action="/api/auth/logout" class="d-inline">
                             <AntiforgeryToken />
-                            <button type="submit" class="btn btn-link nav-link d-flex">
-                                <i class="bi bi-box-arrow-right fs-5 lh-1 align-middle me-2"></i>
+                            <button type="submit" class="btn btn-link nav-link d-flex align-items-center gap-1">
+                                <i class="bi bi-box-arrow-right"></i>
                                 <span>Logout</span>
                             </button>
                         </form>
@@ -66,38 +83,29 @@
                 }
                 else
                 {
-                    <li class="nav-item p-0">
-                        <NavLink class="nav-link d-flex" href="/login">
-                            <i class="bi bi-box-arrow-in-right fs-5 lh-1 align-middle me-2"></i>
+                    <li class="nav-item">
+                        <NavLink class="nav-link d-flex align-items-center gap-1" href="/login">
+                            <i class="bi bi-box-arrow-in-right"></i>
                             <span>Login</span>
+                        </NavLink>
+                    </li>
+                    <li class="nav-item">
+                        <NavLink class="nav-link d-flex align-items-center gap-1" href="/register">
+                            <i class="bi bi-person-plus"></i>
+                            <span>Register</span>
                         </NavLink>
                     </li>
                 }
             </ul>
         </div>
     </div>
-
-    <div class="theme-switcher d-flex align-items-center ms-3">
-        <span class="theme-dot bg-primary me-2 @(CurrentTheme == "theme-standard" ? "active" : "")"
-              @onclick='() => OnThemeSelected.InvokeAsync("standard")'
-              title="Standard"></span>
-
-        <span class="theme-dot bg-success me-2 @(CurrentTheme == "theme-futuristic" ? "active" : "")"
-              @onclick='() => OnThemeSelected.InvokeAsync("futuristic")'
-              title="Futuristic"></span>
-
-        <span class="theme-dot bg-dark @(CurrentTheme == "theme-simple" ? "active" : "")"
-              @onclick='() => OnThemeSelected.InvokeAsync("simple")'
-              title="Simple"></span>
-    </div>
 </nav>
 
 @code {
     private bool isAuthenticated;
+    private bool canViewUsers;
     private string? userName;
-
-    [Parameter] public EventCallback<string> OnThemeSelected { get; set; }
-    [Parameter] public string CurrentTheme { get; set; } = "theme-standard";
+    private string? userRole;
 
     protected override async Task OnInitializedAsync()
     {
@@ -116,17 +124,21 @@
         });
     }
 
-    private void UpdateFromClaims(System.Security.Claims.ClaimsPrincipal user)
+    private void UpdateFromClaims(ClaimsPrincipal user)
     {
-        if (user.Identity is { IsAuthenticated: true })
+        isAuthenticated = user.Identity is { IsAuthenticated: true };
+        if (isAuthenticated)
         {
-            isAuthenticated = true;
             userName = user.Identity?.Name ?? "User";
+            userRole = user.FindFirstValue(ClaimTypes.Role);
+            canViewUsers = user.IsInRole(RolesConstants.Admin) ||
+                           user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Users.View);
         }
         else
         {
-            isAuthenticated = false;
             userName = null;
+            userRole = null;
+            canViewUsers = false;
         }
     }
 

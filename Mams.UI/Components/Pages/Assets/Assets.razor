@@ -1,0 +1,348 @@
+@page "/assets"
+@attribute [Authorize(Policy = PermissionsConstants.Assets.View)]
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IAssetService AssetService
+@inject ILocationService LocationService
+@inject NavigationManager Nav
+
+<PageTitle>Medical Assets — MAMS01</PageTitle>
+
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="bi bi-cpu text-primary me-2"></i>Medical Assets</h2>
+            <p class="text-muted mb-0">Register, locate, and monitor clinical devices and asset lifecycle status.</p>
+        </div>
+        @if (canCreate)
+        {
+            <button class="btn btn-primary" @onclick="() => OpenAssetModal()">
+                <i class="bi bi-plus-circle me-1"></i>Register Asset
+            </button>
+        }
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(statusMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @statusMessage
+            <button type="button" class="btn-close" @onclick="() => statusMessage = null"></button>
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @errorMessage
+            <button type="button" class="btn-close" @onclick="() => errorMessage = null"></button>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body border-bottom bg-white">
+            <div class="row g-2">
+                <div class="col-md-5">
+                    <input class="form-control" placeholder="Search tag, serial, name, manufacturer, or location..."
+                           @bind="searchTerm" @bind:event="oninput" @bind:after="LoadAssetsAsync" />
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" @bind="filterStatus" @bind:after="LoadAssetsAsync">
+                        <option value="">All Statuses</option>
+                        @foreach (var s in AssetConstants.Statuses.GetAll())
+                        {
+                            <option value="@s">@FormatHelper.SplitPascal(s)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <select class="form-select" @bind="filterCategory" @bind:after="LoadAssetsAsync">
+                        <option value="">All Categories</option>
+                        @foreach (var c in AssetConstants.Categories.GetAll())
+                        {
+                            <option value="@c">@FormatHelper.SplitPascal(c)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Asset Tag</th>
+                        <th>Device / Model</th>
+                        <th>Serial #</th>
+                        <th>Category</th>
+                        <th>Location</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (assets.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-5">
+                                <p class="mb-2">No medical assets match the current filter.</p>
+                                @if (canCreate)
+                                {
+                                    <button class="btn btn-sm btn-primary" @onclick="() => OpenAssetModal()">
+                                        <i class="bi bi-plus-circle me-1"></i>Register First Asset
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var asset in assets)
+                        {
+                            <tr>
+                                <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">@asset.AssetTag</span></td>
+                                <td>
+                                    <div class="fw-semibold">@asset.Name</div>
+                                    <div class="small text-muted">@asset.Manufacturer &bull; @asset.Model</div>
+                                </td>
+                                <td><code>@asset.SerialNumber</code></td>
+                                <td>@FormatHelper.SplitPascal(asset.Category)</td>
+                                <td class="small">@asset.LocationDisplay</td>
+                                <td>
+                                    <span class="badge @GetStatusBadge(asset.Status)">
+                                        @FormatHelper.SplitPascal(asset.Status)
+                                    </span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    @if (canCreateTicket)
+                                    {
+                                        <button class="btn btn-sm btn-outline-primary me-1"
+                                                title="Open Service Ticket"
+                                                @onclick='() => Nav.NavigateTo($"/tickets/new/{asset.Id}")'>
+                                            <i class="bi bi-wrench"></i>
+                                        </button>
+                                    }
+                                    @if (canEdit)
+                                    {
+                                        <button class="btn btn-sm btn-outline-secondary me-1"
+                                                @onclick="() => OpenAssetModal(asset.Id)">
+                                            Edit
+                                        </button>
+                                    }
+                                    @if (canDelete)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger"
+                                                @onclick="() => DeleteAssetAsync(asset.Id)">
+                                            Delete
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@if (showModal)
+{
+    <div class="modal fade show d-block modal-backdrop-custom" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content shadow">
+                <EditForm Model="formModel" OnValidSubmit="SaveAssetAsync">
+                    <DataAnnotationsValidator />
+                    <div class="modal-header">
+                        <h5 class="modal-title">@(formModel.Id == 0 ? "Register Medical Asset" : $"Edit Asset {formModel.AssetTag}")</h5>
+                        <button type="button" class="btn-close" @onclick="() => showModal = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Asset Tag</label>
+                                <InputText class="form-control" @bind-Value="formModel.AssetTag" placeholder="Auto (MAMS-0001)" />
+                                <div class="form-text">Leave blank to auto-generate.</div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Serial Number</label>
+                                <InputText class="form-control" @bind-Value="formModel.SerialNumber" />
+                                <ValidationMessage For="@(() => formModel.SerialNumber)" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Status</label>
+                                <InputSelect class="form-select" @bind-Value="formModel.Status">
+                                    @foreach (var s in AssetConstants.Statuses.GetAll())
+                                    {
+                                        <option value="@s">@FormatHelper.SplitPascal(s)</option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="col-md-8">
+                                <label class="form-label fw-semibold">Asset Name</label>
+                                <InputText class="form-control" @bind-Value="formModel.Name" placeholder="e.g., Patient Monitor" />
+                                <ValidationMessage For="@(() => formModel.Name)" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Category</label>
+                                <InputSelect class="form-select" @bind-Value="formModel.Category">
+                                    @foreach (var c in AssetConstants.Categories.GetAll())
+                                    {
+                                        <option value="@c">@FormatHelper.SplitPascal(c)</option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Manufacturer</label>
+                                <InputText class="form-control" @bind-Value="formModel.Manufacturer" />
+                                <ValidationMessage For="@(() => formModel.Manufacturer)" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Model</label>
+                                <InputText class="form-control" @bind-Value="formModel.Model" />
+                                <ValidationMessage For="@(() => formModel.Model)" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Supplier</label>
+                                <InputText class="form-control" @bind-Value="formModel.Supplier" />
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Physical Location</label>
+                                <InputSelect class="form-select" @bind-Value="formModel.LocationId">
+                                    <option value="">-- Unassigned --</option>
+                                    @foreach (var loc in locations)
+                                    {
+                                        <option value="@loc.Id">@loc.DisplayLabel</option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Purchase Date</label>
+                                <InputDate class="form-control" @bind-Value="formModel.PurchaseDate" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Warranty Expiry</label>
+                                <InputDate class="form-control" @bind-Value="formModel.WarrantyExpiryDate" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Purchase Cost</label>
+                                <InputNumber class="form-control" @bind-Value="formModel.PurchaseCost" />
+                                <ValidationMessage For="@(() => formModel.PurchaseCost)" />
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Notes</label>
+                                <InputTextArea class="form-control" rows="2" @bind-Value="formModel.Notes" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="() => showModal = false">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Asset</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<AssetDto> assets = [];
+    private List<LocationDto> locations = [];
+    private string searchTerm = string.Empty;
+    private string filterStatus = string.Empty;
+    private string filterCategory = string.Empty;
+
+    private bool canCreate;
+    private bool canEdit;
+    private bool canDelete;
+    private bool canCreateTicket;
+    private string? statusMessage;
+    private string? errorMessage;
+
+    private bool showModal;
+    private AssetFormDto formModel = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        bool isAdmin = user.IsInRole(RolesConstants.Admin);
+        canCreate = isAdmin || user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Assets.Create);
+        canEdit = isAdmin || user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Assets.Edit);
+        canDelete = isAdmin || user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Assets.Delete);
+        canCreateTicket = isAdmin || user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Tickets.Create);
+
+        locations = await LocationService.GetLocationsAsync();
+        await LoadAssetsAsync();
+    }
+
+    private async Task LoadAssetsAsync()
+    {
+        assets = await AssetService.GetAssetsAsync(
+            searchTerm,
+            string.IsNullOrWhiteSpace(filterStatus) ? null : filterStatus,
+            string.IsNullOrWhiteSpace(filterCategory) ? null : filterCategory);
+    }
+
+    private async Task OpenAssetModal(int? id = null)
+    {
+        locations = await LocationService.GetLocationsAsync();
+        if (id is > 0)
+        {
+            var existing = await AssetService.GetAssetForEditAsync(id.Value);
+            if (existing is null)
+            {
+                errorMessage = "Asset not found.";
+                return;
+            }
+            formModel = existing;
+        }
+        else
+        {
+            formModel = new AssetFormDto();
+        }
+        showModal = true;
+    }
+
+    private async Task SaveAssetAsync()
+    {
+        statusMessage = errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err, _) = await AssetService.SaveAssetAsync(user, formModel);
+        if (ok)
+        {
+            showModal = false;
+            statusMessage = "Medical asset saved.";
+            await LoadAssetsAsync();
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+
+    private async Task DeleteAssetAsync(int id)
+    {
+        statusMessage = errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await AssetService.DeleteAssetAsync(user, id);
+        if (ok)
+        {
+            statusMessage = "Medical asset deleted.";
+            await LoadAssetsAsync();
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+
+    private static string GetStatusBadge(string status) => status switch
+    {
+        AssetConstants.Statuses.Active => "bg-success",
+        AssetConstants.Statuses.InMaintenance => "bg-warning text-dark",
+        AssetConstants.Statuses.OutOfService => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

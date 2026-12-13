@@ -1,276 +1,62 @@
-/*app.css*/
-
-/* ---------------- Base Styles ---------------- */
 html, body {
-    font-family: var(--bs-font-sans-serif);
+    background-color: #f4f7fb;
+    color: #212529;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-a, .btn-link {
-    color: var(--bs-primary);
+.mams-main {
+    padding-top: 72px;
+    padding-bottom: 40px;
+    min-height: 100vh;
 }
 
-.btn-primary {
-    color: #fff;
-    background-color: var(--bs-primary);
-    border-color: var(--bs-primary);
+.card {
+    border: 1px solid #e2e8f0;
+    border-radius: 0.5rem;
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus,
-.form-control:focus, .form-check-input:focus {
-    box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem var(--bs-primary);
+.kpi-card {
+    border-left: 4px solid #0d6efd;
+    transition: transform 0.12s ease-in-out, box-shadow 0.12s ease-in-out;
 }
 
-.content {
-    padding-top: 1.1rem;
+.kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.25rem 0.75rem rgba(13, 110, 253, 0.1);
 }
 
-h1:focus {
-    outline: none;
+.table thead th {
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #495057;
+    background-color: #f8fafc;
+    border-bottom: 2px solid #dee2e6;
 }
 
-/* ---------------- Validation ---------------- */
-.valid.modified:not([type=checkbox]) {
-    outline: 1px solid var(--bs-success);
-}
-
-.invalid {
-    outline: 1px solid var(--bs-danger);
+.modal-backdrop-custom {
+    background-color: rgba(15, 23, 42, 0.45);
 }
 
 .validation-message {
-    color: var(--bs-danger);
+    color: #dc3545;
+    font-size: 0.85rem;
+    margin-top: 0.25rem;
 }
 
-/* ---------------- Error Boundary ---------------- */
-.blazor-error-boundary {
-    background: #b32121;
-    padding: 1rem 1rem 1rem 3.7rem;
-    color: white;
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 2000;
 }
 
-    .blazor-error-boundary::after {
-        content: "An error has occurred.";
-    }
-
-/* ---------------- Form Controls ---------------- */
-.darker-border-checkbox.form-check-input {
-    border-color: #929292;
-}
-
-.form-floating > .form-control-plaintext::placeholder,
-.form-floating > .form-control::placeholder {
-    color: var(--bs-secondary-color);
-    text-align: end;
-}
-
-.form-floating > .form-control-plaintext:focus::placeholder,
-.form-floating > .form-control:focus::placeholder {
-    text-align: start;
-}
-
-/* ---------------- Theme Variables ---------------- */
-:root {
-    --bs-font-sans-serif: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-}
-
-/* Standard Theme */
-.theme-standard {
-    --bs-primary: #1b6ec2;
-    --bs-success: #26b050;
-    --bs-danger: #e50000;
-    --bs-warning: #ffc107;
-    --bs-info: #17a2b8;
-    --bs-dark: #212529;
-    --bs-light: #f8f9fa;
-    --bs-font-sans-serif: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    --bs-navbar-bg: #1b6ec2;
-    --bs-navbar-text: #ffffff;
-}
-
-/* Futuristic Theme */
-.theme-futuristic {
-    --bs-primary: #6C63FF;
-    --bs-success: #00C896;
-    --bs-danger: #FF4C60;
-    --bs-warning: #FFD166;
-    --bs-info: #4DD0E1;
-    --bs-dark: #1A1A2E;
-    --bs-light: #F5F7FA;
-    --bs-font-sans-serif: 'Orbitron', 'Segoe UI', sans-serif;
-    --bs-navbar-bg: #1A1A2E; /* deep navy */
-    --bs-navbar-text: #F5F7FA; /* soft white */
-}
-
-/* Simple / Engineering Theme */
-.theme-simple {
-    --bs-primary: #2C3E50;
-    --bs-success: #27AE60;
-    --bs-danger: #C0392B;
-    --bs-warning: #F39C12;
-    --bs-info: #2980B9;
-    --bs-dark: #1C2833;
-    --bs-light: #ECF0F1;
-    --bs-font-sans-serif: 'Roboto Mono', 'Courier New', monospace;
-    --bs-navbar-bg: #2C3E50; /* steel blue */
-    --bs-navbar-text: #ECF0F1; /* light gray */
-}
-
-/* ---------------- Navbar ---------------- */
-.navbar-theme {
-    background-color: var(--bs-navbar-bg) !important;
-    color: var(--bs-navbar-text) !important;
-}
-
-    .navbar-theme .nav-link,
-    .navbar-theme .navbar-brand,
-    .navbar-theme .btn-link {
-        color: var(--bs-navbar-text) !important;
-    }
-
-/* ---------------- Theme Dots ---------------- */
-.theme-dot {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
+#blazor-error-ui .dismiss {
     cursor: pointer;
-    display: inline-block;
-    border: 2px solid #fff;
-    box-shadow: 0 0 2px rgba(0,0,0,0.3);
-}
-
-    .theme-dot:hover {
-        transform: scale(1.2);
-    }
-
-    .theme-dot.active {
-        border-color: #000;
-        box-shadow: 0 0 4px rgba(0,0,0,0.6);
-    }
-
-/* ---------------- Dashboard Cards ---------------- */
-.dashboard-card {
-    transition: all 0.2s ease-in-out;
-}
-
-    .dashboard-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 0.75rem 1.25rem rgba(0,0,0,0.1);
-        cursor: pointer;
-    }
-
-    .dashboard-card i {
-        font-size: 2rem;
-        margin-bottom: 0.5rem;
-        color: var(--bs-primary);
-    }
-
-    .dashboard-card .card-title.card-label {
-        font-size: 1rem;
-        font-weight: 600;
-        margin-bottom: 0.25rem;
-        line-height: 1.2;
-    }
-
-    .dashboard-card .card-subtitle {
-        font-size: 0.875rem;
-        font-weight: 500;
-        color: var(--bs-dark);
-    }
-
-/* ---------------- Tables ---------------- */
-table[theme="default"], .table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.95rem;
-}
-
-table thead th {
-    background-color: var(--bs-light);
-    font-weight: 600;
-    color: var(--bs-dark);
-    padding: 0.75rem;
-    border-bottom: 1px solid #e9ecef;
-    position: sticky;
-    top: 0;
-    z-index: 2;
-}
-
-table tbody td {
-    vertical-align: middle;
-    padding: 0.65rem;
-    border-top: 1px solid #f1f3f5;
-}
-
-.table-hover tbody tr:hover {
-    background-color: #f1f7ff;
-}
-
-
-/* Access Denied styles */
-.access-denied-container {
-    min-height: calc(100vh - 80px); /* leave room for fixed navbar */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.access-icon {
-    width: 72px;
-    height: 72px;
-    color: var(--bs-primary);
-}
-
-.card-body {
-    background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(255,255,255,0.96));
-}
-
-.support-note code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Courier New", monospace;
-    border-radius: 4px;
-    font-size: 0.9rem;
-}
-
-/* Make buttons responsive and accessible */
-.theme-switcher + .access-denied-container .btn {
-    min-width: 120px;
-}
-
-/* High contrast fallback for accessibility */
-@media (prefers-contrast: more) {
-    .card-body {
-        background: #fff;
-    }
-
-    .access-icon {
-        filter: none;
-    }
-}
-
-
-/* ---------------- Misc ---------------- */
-.text-truncate {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.card-header h3 {
-    font-size: 1.25rem;
-    margin-bottom: 0;
-}
-
-.card-footer {
-    background: #fff;
-    border-top: 1px solid #e9ecef;
-}
-
-.grid-wrap-ellipsis {
-    display: -webkit-box; /* enables multi-line truncation */
-    -webkit-line-clamp: 3; /* number of lines to show */
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: normal; /* allow wrapping */
-    word-wrap: break-word; /* break long words if needed */
-    cursor: help; /* shows a hint cursor on hover */
+    position: absolute;
+    right: 1rem;
+    top: 0.6rem;
 }

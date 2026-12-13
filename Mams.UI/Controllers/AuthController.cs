@@ -1,53 +1,56 @@
-﻿// AuthController.cs
-using Mams.Core.Dtos;
 using Mams.Service.Interfaces;
-
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Mams.UI.Controllers;
 
 [Route("api/[controller]")]
-public class AuthController(IAuthService authService) : ControllerBase
+public sealed class AuthController(IAuthService authService) : Controller
 {
     [HttpPost("login")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Login([FromForm] LoginRequestDto request, [FromForm] string? returnUrl = null, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Login(
+        [FromForm] string? email,
+        [FromForm] string? password,
+        [FromForm] bool rememberMe,
+        [FromForm] string? returnUrl,
+        CancellationToken ct)
     {
-        if (request is null || string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             return Redirect("/login?error=missing");
 
-        if (!ModelState.IsValid)
+        var result = await authService.SignInAsync(email, password, rememberMe, ct);
+
+        if (result.MaxUsersReached)
+            return Redirect("/login?error=maxusers");
+
+        if (result.LockedOut)
+            return Redirect($"/login?error=locked&mins={result.LockoutMinutesRemaining}");
+
+        if (result.PendingApproval)
+            return Redirect("/login?error=pending");
+
+        if (result.AccountInactive)
+            return Redirect("/login?error=inactive");
+
+        if (result.InvalidCredentials)
             return Redirect("/login?error=invalid");
-
-        var result = await authService.SignInAsync(request.Email, request.Password, request.RememberMe, cancellationToken);
-
-        if (result.InvalidCredentials) return Redirect("/login?error=invalid");
-        if (result.Unauthorized) return Redirect("/login?error=unauthorized");
-        if (result.MaxUsersReached) return Redirect("/login?error=maxusers");
 
         if (result.Success)
         {
             if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
                 return LocalRedirect(returnUrl);
 
-            // cookie issuance already handled in AuthService
-            return Redirect("/"); // <-- go to home after login
+            return Redirect("/");
         }
 
         return Redirect("/login?error=unknown");
     }
-
 
     [HttpPost("logout")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
         await authService.SignOutAsync();
-
-        // Redirect back to login with query flag
         return Redirect("/login?loggedOut=true");
     }
-
 }

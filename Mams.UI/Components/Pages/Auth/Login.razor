@@ -1,37 +1,38 @@
-@*Login.razor*@
 @page "/login"
+@using Microsoft.AspNetCore.WebUtilities
 @inject NavigationManager Nav
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IConcurrentSessionService SessionService
 
-<PageTitle>Login</PageTitle>
+<PageTitle>Sign In — MAMS01</PageTitle>
 
-<div class="container mt-5">
-    <div class="row justify-content-center min-vh-100">
-        <div class="col-12 col-md-8">
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-7 col-lg-5">
             <div class="card shadow-sm p-4">
                 <div class="text-center mb-4">
-                    <h3 class="fw-bold text-primary">MAMS Login</h3>
-                    <p class="text-muted mb-1">Sign in to continue</p>
-                    <small class="text-muted">Active Sessions: @SessionService.ActiveSessionCount / @SessionService.MaxConcurrentSessions</small>
+                    <i class="bi bi-hospital text-primary display-6 d-block mb-2"></i>
+                    <h3 class="fw-bold text-primary mb-1">MAMS01 Sign In</h3>
+                    <p class="text-muted small mb-2">Sign in to access your local medical assets workspace</p>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                        Active Sessions: @SessionService.ActiveSessionCount / @SessionService.MaxConcurrentSessions
+                    </span>
                 </div>
 
                 @if (isAuthenticated)
                 {
-                    <div class="alert alert-info" role="alert">
-                        You are already signed in as <strong>@userName</strong>.
+                    <div class="alert alert-info">
+                        Signed in as <strong>@userName</strong>.
                     </div>
 
-                    <a class="btn btn-outline-primary w-100 mt-3" href="/">
-                        <i class="bi bi-house me-2"></i>
-                        Return to Home
+                    <a class="btn btn-primary w-100 mb-2" href="/">
+                        <i class="bi bi-house me-2"></i>Return to Home
                     </a>
 
                     <form method="post" action="/api/auth/logout">
                         <AntiforgeryToken />
-                        <button type="submit" class="btn btn-outline-danger w-100 mt-3">
-                            <i class="bi bi-box-arrow-right me-2"></i>
-                            Logout &amp; Sign in with another account
+                        <button type="submit" class="btn btn-outline-danger w-100">
+                            <i class="bi bi-box-arrow-right me-2"></i>Sign Out
                         </button>
                     </form>
                 }
@@ -40,6 +41,10 @@
                     @if (!string.IsNullOrEmpty(SuccessMessage))
                     {
                         <div class="alert alert-success" role="alert">@SuccessMessage</div>
+                    }
+                    @if (!string.IsNullOrEmpty(WarningMessage))
+                    {
+                        <div class="alert alert-warning" role="alert">@WarningMessage</div>
                     }
                     @if (!string.IsNullOrEmpty(ErrorMessage))
                     {
@@ -54,39 +59,42 @@
                         }
 
                         <div class="mb-3">
-                            <label class="form-label" for="email">Email</label>
-                            <input id="email" name="email" type="email" class="form-control" required />
+                            <label class="form-label fw-semibold" for="email">Email Address</label>
+                            <input id="email" name="email" type="email" class="form-control" required autocomplete="username" />
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label" for="password">Password</label>
-                            <input id="password" name="password" type="password" class="form-control" required />
+                            <label class="form-label fw-semibold" for="password">Password</label>
+                            <input id="password" name="password" type="password" class="form-control" required autocomplete="current-password" />
                         </div>
 
                         <div class="form-check mb-3">
                             <input id="rememberMe" name="rememberMe" type="checkbox" class="form-check-input" value="true" />
-                            <label class="form-check-label" for="rememberMe">Remember me</label>
+                            <label class="form-check-label" for="rememberMe">Keep me signed in (24 hours)</label>
                         </div>
 
-                        <button type="submit" class="btn btn-primary w-100">
-                            <i class="bi bi-box-arrow-in-right me-2"></i>
-                            Login
+                        <button type="submit" class="btn btn-primary w-100 mb-3">
+                            <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
                         </button>
                     </form>
+
+                    <div class="text-center border-top pt-3 small">
+                        <span class="text-muted">Need an account?</span>
+                        <a href="/register" class="fw-semibold text-decoration-none ms-1">Register here</a>
+                    </div>
                 }
             </div>
         </div>
     </div>
 </div>
 
-
-
 @code {
-    private string? ErrorMessage;
     private string? SuccessMessage;
-    private string? returnUrl;
+    private string? WarningMessage;
+    private string? ErrorMessage;
     private bool isAuthenticated;
     private string? userName;
+    private string? returnUrl;
 
     protected override async Task OnInitializedAsync()
     {
@@ -99,29 +107,45 @@
             userName = user.Identity?.Name ?? "User";
         }
 
-        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
+        var query = QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
 
-        if (query.TryGetValue("returnUrl", out var retUrl))
+        if (query.TryGetValue("ReturnUrl", out var ret) || query.TryGetValue("returnUrl", out ret))
         {
-            returnUrl = retUrl.ToString();
+            returnUrl = ret.ToString();
         }
 
         if (query.TryGetValue("loggedOut", out var loggedOut) &&
             string.Equals(loggedOut.ToString(), "true", StringComparison.OrdinalIgnoreCase))
         {
-            SuccessMessage = "You have been logged out successfully.";
+            SuccessMessage = "You have been signed out successfully.";
         }
         else if (query.TryGetValue("error", out var error))
         {
-            var errorValue = error.ToString();
-            ErrorMessage = errorValue switch
+            switch (error.ToString())
             {
-                "invalid" => "Invalid email or password.",
-                "missing" => "Email and password are required.",
-                "unauthorized" => "You must be active and confirmed to access the system.",
-                "maxusers" => "Maximum limit of 5 simultaneous users has been reached. Please wait for another user to sign out.",
-                _ => "Login failed. Please try again."
-            };
+                case "invalid":
+                    ErrorMessage = "Invalid email or password.";
+                    break;
+                case "missing":
+                    ErrorMessage = "Email and password are required.";
+                    break;
+                case "pending":
+                    WarningMessage = "Your account is pending administrator approval. Please wait for an admin to approve your registration.";
+                    break;
+                case "inactive":
+                    ErrorMessage = "Your account has been deactivated. Contact your administrator.";
+                    break;
+                case "locked":
+                    var mins = query.TryGetValue("mins", out var m) ? m.ToString() : "15";
+                    ErrorMessage = $"Account temporarily locked after repeated failed attempts. Try again in {mins} minute(s).";
+                    break;
+                case "maxusers":
+                    ErrorMessage = $"Maximum limit of {SessionService.MaxConcurrentSessions} simultaneous users has been reached. Please wait for another user to sign out.";
+                    break;
+                default:
+                    ErrorMessage = "Sign in failed. Please try again.";
+                    break;
+            }
         }
     }
 }

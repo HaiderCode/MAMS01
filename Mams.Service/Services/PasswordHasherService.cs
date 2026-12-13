@@ -1,70 +1,58 @@
-// PasswordHasherService.cs
-using Konscious.Security.Cryptography;
-
-using Mams.Service.Interfaces;
-
 using System.Security.Cryptography;
 using System.Text;
+using Konscious.Security.Cryptography;
+using Mams.Service.Interfaces;
 
 namespace Mams.Service.Services;
 
-/// <summary>
-/// Provides secure password hashing and verification using the Argon2id algorithm.
-/// </summary>
-public class PasswordHasherService : IPasswordHasherService
+public sealed class PasswordHasherService : IPasswordHasherService
 {
+    private const int SaltSize = 16;
+    private const int HashSize = 32;
+    private const int DegreeOfParallelism = 8;
+    private const int Iterations = 4;
+    private const int MemorySizeKb = 65536;
+
     public string HashPassword(string password)
     {
-        if (string.IsNullOrEmpty(password))
-            throw new ArgumentException("Password cannot be null or empty.", nameof(password));
+        ArgumentException.ThrowIfNullOrWhiteSpace(password);
 
-        var salt = RandomNumberGenerator.GetBytes(16);
-        var passwordBytes = Encoding.UTF8.GetBytes(password);
-
-        using var argon2 = new Argon2id(passwordBytes)
-        {
-            Salt = salt,
-            DegreeOfParallelism = 8,
-            Iterations = 4,
-            MemorySize = 1024 * 64
-        };
-
-        var hash = argon2.GetBytes(32);
+        var salt = RandomNumberGenerator.GetBytes(SaltSize);
+        var hash = ComputeHash(password, salt);
         return $"{Convert.ToBase64String(salt)}.{Convert.ToBase64String(hash)}";
     }
 
     public bool VerifyHashedPassword(string password, string storedHash)
     {
-        if (string.IsNullOrEmpty(password) || string.IsNullOrWhiteSpace(storedHash))
+        if (string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(storedHash))
             return false;
 
         var parts = storedHash.Split('.');
-        if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[0]) || string.IsNullOrWhiteSpace(parts[1]))
+        if (parts.Length != 2)
             return false;
 
-        byte[] salt;
-        byte[] stored;
         try
         {
-            salt = Convert.FromBase64String(parts[0]);
-            stored = Convert.FromBase64String(parts[1]);
+            var salt = Convert.FromBase64String(parts[0]);
+            var expected = Convert.FromBase64String(parts[1]);
+            var computed = ComputeHash(password, salt);
+            return CryptographicOperations.FixedTimeEquals(expected, computed);
         }
         catch (FormatException)
         {
             return false;
         }
+    }
 
-        var passwordBytes = Encoding.UTF8.GetBytes(password);
-
-        using var argon2 = new Argon2id(passwordBytes)
+    private static byte[] ComputeHash(string password, byte[] salt)
+    {
+        using var argon2 = new Argon2id(Encoding.UTF8.GetBytes(password))
         {
             Salt = salt,
-            DegreeOfParallelism = 8,
-            Iterations = 4,
-            MemorySize = 1024 * 64
+            DegreeOfParallelism = DegreeOfParallelism,
+            Iterations = Iterations,
+            MemorySize = MemorySizeKb
         };
-
-        var computed = argon2.GetBytes(32);
-        return CryptographicOperations.FixedTimeEquals(stored, computed);
+        return argon2.GetBytes(HashSize);
     }
 }

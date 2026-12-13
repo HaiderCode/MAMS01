@@ -1,57 +1,14 @@
-@* Error.razor *@
 @page "/Error"
-@using System.Diagnostics
-@inject IHostEnvironment Env
 
-<PageTitle>Error</PageTitle>
+<PageTitle>Error — MAMS01</PageTitle>
 
-<div class="container-fluid mt-4">
-    <div class="row">
-        <div class="col-12">
-            <div class="alert alert-danger">
-                <h1 class="alert-heading">Error</h1>
-                <h2>An error occurred while processing your request.</h2>
-
-                @if (ShowRequestId)
-                {
-                    <p>
-                        <strong>Request ID:</strong> <code>@RequestId</code>
-                    </p>
-                }
-            </div>
-
-            @if (Env.IsDevelopment())
-            {
-                <div class="alert alert-warning mt-3">
-                    <h3 class="alert-heading">Development Mode</h3>
-                    <p>
-                        Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-                    </p>
-                    <p>
-                        <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-                        It can result in displaying sensitive information from exceptions to end users.
-                        For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-                        and restarting the app.
-                    </p>
-                </div>
-            }
+<div class="container py-5">
+    <div class="card shadow-sm border-danger mx-auto" style="max-width: 540px;">
+        <div class="card-body text-center p-4">
+            <i class="bi bi-exclamation-triangle text-danger display-5 d-block mb-3"></i>
+            <h3 class="text-danger fw-bold">Unexpected Error</h3>
+            <p class="text-muted mb-4">Something went wrong while processing your request.</p>
+            <a href="/" class="btn btn-primary">Return to Home</a>
         </div>
     </div>
 </div>
-
-@code {
-    [CascadingParameter]
-    private HttpContext? HttpContext { get; set; }
-
-    private string? RequestId { get; set; }
-
-    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
-
-    /// <summary>
-    /// Initialize the error page by capturing the current request ID.
-    /// </summary>
-    protected override void OnInitialized()
-    {
-        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
-    }
-}

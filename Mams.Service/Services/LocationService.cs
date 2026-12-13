@@ -1,90 +1,196 @@
-﻿// LocationService.cs
-
+using System.Security.Claims;
 using Mams.Core.Constants;
 using Mams.Core.Dtos;
-using Mams.Core.Helpers;
-using Mams.Data.IRepositories;
+using Mams.Core.Entities;
+using Mams.Data;
 using Mams.Service.Interfaces;
-
-using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
 
 namespace Mams.Service.Services;
-/// <summary>
-/// Orchestrates Location operations.
-/// Validation is enforced at DTO level and defensively re-validated here.
-/// Normalization and persistence are handled in the repository.
-/// </summary>
 
-public class LocationService(ILocationRepository repository) : ILocationService
+public sealed class LocationService(IDbContextFactory<MamsDbContext> contextFactory) : ILocationService
 {
-    public async Task<LocationReadDto> CreateLocationAsync(ClaimsPrincipal user, LocationCreateDto newDto, CancellationToken cancellationToken = default)
+    public async Task<List<DepartmentDto>> GetDepartmentsAsync(CancellationToken ct = default)
     {
-        if (!AuthorizationHelper.HasPermission(user, PermissionsConstants.Location.Create))
-            throw new UnauthorizedAccessException("You do not have permission to create a location.");
-
-        if (!ValidationDtoHelper.ValidateDto(newDto, out var results))
-            throw new ValidationException(string.Join("; ", results.Select(r => r.ErrorMessage ?? "Invalid")));
-
-        return await repository.AddAsync(newDto, cancellationToken);
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
+        return await db.Departments
+            .AsNoTracking()
+            .OrderBy(d => d.Name)
+            .Select(d => new DepartmentDto
+            {
+                Id = d.Id,
+                Name = d.Name,
+                Code = d.Code,
+                RepresentativeName = d.RepresentativeName,
+                RepresentativePhone = d.RepresentativePhone,
+                Description = d.Description,
+                LocationCount = d.Locations.Count
+            })
+            .ToListAsync(ct);
     }
 
-    public async Task<bool> DeleteLocationAsync(ClaimsPrincipal user, int id, CancellationToken cancellationToken = default)
+    public async Task<(bool Success, string? ErrorMessage)> SaveDepartmentAsync(
+        ClaimsPrincipal user,
+        DepartmentFormDto dto,
+        CancellationToken ct = default)
     {
-        if (!AuthorizationHelper.HasPermission(user, PermissionsConstants.Location.Delete))
-            throw new UnauthorizedAccessException("You do not have permission to delete a location.");
+        ServiceAuthHelper.EnsurePermission(user, PermissionsConstants.Locations.Manage);
 
-        if (id <= 0)
-            throw new ArgumentException("The location ID provided is invalid.", nameof(id));
+        var name = dto.Name.Trim();
+        var code = dto.Code.Trim().ToUpperInvariant();
 
-        var deleted = await repository.DeleteAsync(id, cancellationToken);
-        return !deleted ? throw new InvalidOperationException("The specified location could not be found.") : true;
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
+
+        if (await db.Departments.AnyAsync(d => d.Id != dto.Id && d.Name == name, ct))
+            return (false, $"Department '{name}' already exists.");
+
+        if (await db.Departments.AnyAsync(d => d.Id != dto.Id && d.Code == code, ct))
+            return (false, $"Department code '{code}' already exists.");
+
+        if (dto.Id == 0)
+        {
+            db.Departments.Add(new DepartmentEntity
+            {
+                Name = name,
+                Code = code,
+                RepresentativeName = string.IsNullOrWhiteSpace(dto.RepresentativeName) ? null : dto.RepresentativeName.Trim(),
+                RepresentativePhone = string.IsNullOrWhiteSpace(dto.RepresentativePhone) ? null : dto.RepresentativePhone.Trim(),
+                Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim(),
+                CreatedAtUtc = DateTime.UtcNow
+            });
+        }
+        else
+        {
+            var entity = await db.Departments.FirstOrDefaultAsync(d => d.Id == dto.Id, ct);
+            if (entity is null) return (false, "Department not found.");
+
+            entity.Name = name;
+            entity.Code = code;
+            entity.RepresentativeName = string.IsNullOrWhiteSpace(dto.RepresentativeName) ? null : dto.RepresentativeName.Trim();
+            entity.RepresentativePhone = string.IsNullOrWhiteSpace(dto.RepresentativePhone) ? null : dto.RepresentativePhone.Trim();
+            entity.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
+        }
+
+        await db.SaveChangesAsync(ct);
+        return (true, null);
     }
 
-    public async Task<List<LocationReadDto>> GetAllLocationsAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default)
+    public async Task<(bool Success, string? ErrorMessage)> DeleteDepartmentAsync(
+        ClaimsPrincipal user,
+        int departmentId,
+        CancellationToken ct = default)
     {
-        if (!AuthorizationHelper.HasPermission(user, PermissionsConstants.Location.View))
-            throw new UnauthorizedAccessException("You do not have permission to view locations.");
+        ServiceAuthHelper.EnsurePermission(user, PermissionsConstants.Locations.Manage);
 
-        var items = await repository.GetAllAsync(cancellationToken);
-        return items;
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
+        var entity = await db.Departments.Include(d => d.Locations).FirstOrDefaultAsync(d => d.Id == departmentId, ct);
+        if (entity is null) return (false, "Department not found.");
+
+        if (entity.Locations.Count > 0)
+            return (false, $"Cannot delete '{entity.Name}' because it still has {entity.Locations.Count} physical location(s).");
+
+        db.Departments.Remove(entity);
+        await db.SaveChangesAsync(ct);
+        return (true, null);
     }
 
-    public async Task<List<LocationReadDto>> GetAllLocationsByDepartmentIdAsync(ClaimsPrincipal user, int departmentId, CancellationToken cancellationToken = default)
+    public async Task<List<LocationDto>> GetLocationsAsync(int? departmentId = null, CancellationToken ct = default)
     {
-        if (!AuthorizationHelper.HasPermission(user, PermissionsConstants.Location.View))
-            throw new UnauthorizedAccessException("You do not have permission to view locations.");
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
+        var query = db.Locations.AsNoTracking();
 
-        if (departmentId <= 0)
-            throw new ArgumentException("The department ID provided is invalid.", nameof(departmentId));
+        if (departmentId is > 0)
+            query = query.Where(l => l.DepartmentId == departmentId.Value);
 
-        var items = await repository.GetLocationsByDepartmentIdAsync(departmentId, cancellationToken);
-        return items;
+        return await query
+            .OrderBy(l => l.Department!.Name)
+            .ThenBy(l => l.Building)
+            .ThenBy(l => l.Floor)
+            .ThenBy(l => l.Room)
+            .Select(l => new LocationDto
+            {
+                Id = l.Id,
+                DepartmentId = l.DepartmentId,
+                DepartmentName = l.Department!.Name,
+                DepartmentCode = l.Department.Code,
+                Building = l.Building,
+                Floor = l.Floor,
+                Room = l.Room,
+                Notes = l.Notes,
+                AssetCount = l.Assets.Count
+            })
+            .ToListAsync(ct);
     }
 
-    public async Task<LocationReadDto> GetLocationByIdAsync(ClaimsPrincipal user, int id, CancellationToken cancellationToken = default)
+    public async Task<(bool Success, string? ErrorMessage)> SaveLocationAsync(
+        ClaimsPrincipal user,
+        LocationFormDto dto,
+        CancellationToken ct = default)
     {
-        if (!AuthorizationHelper.HasPermission(user, PermissionsConstants.Location.View))
-            throw new UnauthorizedAccessException("You do not have permission to view locations.");
+        ServiceAuthHelper.EnsurePermission(user, PermissionsConstants.Locations.Manage);
 
-        if (id <= 0)
-            throw new ArgumentException("The location ID provided is invalid.", nameof(id));
+        var building = dto.Building.Trim();
+        var floor = dto.Floor.Trim();
+        var room = dto.Room.Trim();
 
-        var item = await repository.GetByIdAsync(id, cancellationToken);
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
 
-        return item is null ? throw new InvalidOperationException("The specified location could not be found.") : item;
+        if (!await db.Departments.AnyAsync(d => d.Id == dto.DepartmentId, ct))
+            return (false, "Selected department does not exist.");
+
+        var duplicate = await db.Locations.AnyAsync(l =>
+            l.Id != dto.Id &&
+            l.DepartmentId == dto.DepartmentId &&
+            l.Building == building &&
+            l.Floor == floor &&
+            l.Room == room, ct);
+
+        if (duplicate)
+            return (false, "This exact Building / Floor / Room already exists in the selected department.");
+
+        if (dto.Id == 0)
+        {
+            db.Locations.Add(new LocationEntity
+            {
+                DepartmentId = dto.DepartmentId,
+                Building = building,
+                Floor = floor,
+                Room = room,
+                Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim()
+            });
+        }
+        else
+        {
+            var entity = await db.Locations.FirstOrDefaultAsync(l => l.Id == dto.Id, ct);
+            if (entity is null) return (false, "Location not found.");
+
+            entity.DepartmentId = dto.DepartmentId;
+            entity.Building = building;
+            entity.Floor = floor;
+            entity.Room = room;
+            entity.Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim();
+        }
+
+        await db.SaveChangesAsync(ct);
+        return (true, null);
     }
 
-    public async Task<LocationReadDto> UpdateLocationAsync(ClaimsPrincipal user, LocationUpdateDto updatedDto, CancellationToken cancellationToken = default)
+    public async Task<(bool Success, string? ErrorMessage)> DeleteLocationAsync(
+        ClaimsPrincipal user,
+        int locationId,
+        CancellationToken ct = default)
     {
-        if (!AuthorizationHelper.HasPermission(user, PermissionsConstants.Location.Edit))
-            throw new UnauthorizedAccessException("You do not have permission to edit location.");
+        ServiceAuthHelper.EnsurePermission(user, PermissionsConstants.Locations.Manage);
 
-        if (!ValidationDtoHelper.ValidateDto(updatedDto, out var results))
-            throw new ValidationException(string.Join("; ", results.Select(r => r.ErrorMessage ?? "Invalid")));
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
+        var entity = await db.Locations.Include(l => l.Assets).FirstOrDefaultAsync(l => l.Id == locationId, ct);
+        if (entity is null) return (false, "Location not found.");
 
-        var updated = await repository.UpdateAsync(updatedDto, cancellationToken);
+        if (entity.Assets.Count > 0)
+            return (false, $"Cannot delete location because {entity.Assets.Count} medical asset(s) are assigned to it.");
 
-        return updated is null ? throw new InvalidOperationException("The specified location could not be found.") : updated;
+        db.Locations.Remove(entity);
+        await db.SaveChangesAsync(ct);
+        return (true, null);
     }
 }

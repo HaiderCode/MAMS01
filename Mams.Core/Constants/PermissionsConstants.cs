@@ -1,99 +1,71 @@
-// PermissionsConstants.cs
-
 namespace Mams.Core.Constants;
 
 /// <summary>
-/// Fine-grained permissions used in authorization policies.
-/// Globally unique names (module.action) to avoid duplicates.
+/// Granular module permissions and default role-to-permission mappings.
 /// </summary>
 public static class PermissionsConstants
 {
-    public static class User
+    public static class Users
     {
-        public const string View = "user.view";
-        public const string Edit = "user.edit";
-        public const string Create = "user.create";
-        public const string Delete = "user.delete";
+        public const string View = "users.view";
+        public const string Approve = "users.approve";
+        public const string Manage = "users.manage";
     }
 
-    public static class Asset
+    public static class Locations
     {
-        public const string View = "asset.view";
-        public const string Edit = "asset.edit";
-        public const string Create = "asset.create";
-        public const string Delete = "asset.delete";
+        public const string View = "locations.view";
+        public const string Manage = "locations.manage";
     }
 
-    public static class Department
+    public static class Assets
     {
-        public const string View = "department.view";
-        public const string Edit = "department.edit";
-        public const string Create = "department.create";
-        public const string Delete = "department.delete";
+        public const string View = "assets.view";
+        public const string Create = "assets.create";
+        public const string Edit = "assets.edit";
+        public const string Delete = "assets.delete";
     }
 
-    public static class Location
+    public static class Tickets
     {
-        public const string View = "location.view";
-        public const string Edit = "location.edit";
-        public const string Create = "location.create";
-        public const string Delete = "location.delete";
+        public const string View = "tickets.view";
+        public const string Create = "tickets.create";
+        public const string Edit = "tickets.edit";
+        public const string Assign = "tickets.assign";
+        public const string Resolve = "tickets.resolve";
+        public const string Delete = "tickets.delete";
     }
 
-    public static class DepartmentRepresentative
-    {
-        public const string View = "departmentrepresentative.view";
-        public const string Edit = "departmentrepresentative.edit";
-        public const string Create = "departmentrepresentative.create";
-        public const string Delete = "departmentrepresentative.delete";
-    }
-
-    public static class Report
-    {
-        public const string View = "report.view";
-        public const string Edit = "report.edit";
-        public const string Create = "report.create";
-        public const string Delete = "report.delete";
-        public const string Export = "report.export";
-    }
-
-    public static class Dashboard
-    {
-        public const string View = "dashboard.view";
-        public const string Edit = "dashboard.edit";
-        public const string Create = "dashboard.create";
-        public const string Delete = "dashboard.delete";
-    }
-
-    public static class Setting
-    {
-        public const string EmailTemplate = "email.template";
-        public const string SystemEmail = "system.email";
-        public const string Notification = "notification";
-        public const string AdminEmailAddress = "admin.email.address";
-        public const string SystemSettings = "system.settings";
-        public const string License = "license";
-    }
-
-    public static class Ticket
-    {
-        public const string View = "ticket.view";
-        public const string Edit = "ticket.edit";
-        public const string Create = "ticket.create";
-        public const string Delete = "ticket.delete";
-    }
-
-    /// <summary>Returns all defined permissions.</summary>
     public static IReadOnlyList<string> GetAll() =>
     [
-        User.View, User.Edit, User.Create, User.Delete,
-        Asset.View, Asset.Edit, Asset.Create, Asset.Delete,
-        Department.View, Department.Edit, Department.Create, Department.Delete,
-        Location.View, Location.Edit, Location.Create, Location.Delete,
-        DepartmentRepresentative.View, DepartmentRepresentative.Edit, DepartmentRepresentative.Create, DepartmentRepresentative.Delete,
-        Dashboard.View, Dashboard.Edit, Dashboard.Create, Dashboard.Delete,
-        Report.View, Report.Edit, Report.Create, Report.Delete, Report.Export,
-        Setting.EmailTemplate, Setting.SystemEmail, Setting.Notification, Setting.AdminEmailAddress, Setting.SystemSettings, Setting.License,
-        Ticket.View, Ticket.Edit, Ticket.Create, Ticket.Delete,
+        Users.View, Users.Approve, Users.Manage,
+        Locations.View, Locations.Manage,
+        Assets.View, Assets.Create, Assets.Edit, Assets.Delete,
+        Tickets.View, Tickets.Create, Tickets.Edit, Tickets.Assign, Tickets.Resolve, Tickets.Delete
     ];
+
+    public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> RolePermissionsMap =
+        new Dictionary<string, IReadOnlyList<string>>
+        {
+            [RolesConstants.Admin] = GetAll(),
+            [RolesConstants.Superuser] =
+            [
+                Users.View, Users.Approve,
+                Locations.View, Locations.Manage,
+                Assets.View, Assets.Create, Assets.Edit,
+                Tickets.View, Tickets.Create, Tickets.Edit, Tickets.Assign, Tickets.Resolve
+            ],
+            [RolesConstants.Technician] =
+            [
+                Locations.View,
+                Assets.View,
+                Tickets.View, Tickets.Create, Tickets.Edit, Tickets.Resolve
+            ],
+            [RolesConstants.User] =
+            [
+                Locations.View,
+                Assets.View,
+                Tickets.View, Tickets.Create, Tickets.Edit
+            ]
+        };
 }

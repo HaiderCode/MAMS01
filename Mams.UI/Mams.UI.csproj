@@ -5,23 +5,16 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
-    <Version>1.0.2</Version>
+    <Version>1.1.0</Version>
     <AssemblyTitle>MAMS01</AssemblyTitle>
     <TreatWarningsAsErrors>True</TreatWarningsAsErrors>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Data\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Mams.Core\Mams.Core.csproj" />
     <ProjectReference Include="..\Mams.Data\Mams.Data.csproj" />
     <ProjectReference Include="..\Mams.Service\Mams.Service.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Components.QuickGrid" Version="10.0.13" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
   </ItemGroup>
 
 </Project>

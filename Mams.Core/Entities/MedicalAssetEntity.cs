@@ -1,93 +1,54 @@
-// MedicalAssetEntity.cs
-
-using Microsoft.EntityFrameworkCore;
-
 using System.ComponentModel.DataAnnotations;
+using Mams.Core.Constants;
+using Microsoft.EntityFrameworkCore;
 
 namespace Mams.Core.Entities;
 
-/// <summary>
-/// Medical asset master record capturing identification, classification, lifecycle, costs, and responsibility.
-/// </summary>
-
-[Index(nameof(Barcode), IsUnique = true)]
+[Index(nameof(AssetTag), IsUnique = true)]
 [Index(nameof(SerialNumber), IsUnique = true)]
 public class MedicalAssetEntity
 {
     [Key]
     public int Id { get; set; }
 
-    [Required, StringLength(255, MinimumLength = 6)]
-    public string Barcode { get; set; } = string.Empty;
+    [Required, StringLength(50)]
+    public string AssetTag { get; set; } = string.Empty;
 
-    [Required, StringLength(255)]
-    public string Name { get; set; } = string.Empty;
-
-    [Required, StringLength(255)]
+    [Required, StringLength(100)]
     public string SerialNumber { get; set; } = string.Empty;
 
-    [Required, StringLength(255)]
-    public string PartNumber { get; set; } = string.Empty;
+    [Required, StringLength(150)]
+    public string Name { get; set; } = string.Empty;
 
-    [Required, StringLength(255)]
-    public string Brand { get; set; } = string.Empty;
+    [Required, StringLength(60)]
+    public string Category { get; set; } = AssetConstants.Categories.Diagnostic;
 
-    [Required, StringLength(255)]
+    [Required, StringLength(120)]
+    public string Manufacturer { get; set; } = string.Empty;
+
+    [Required, StringLength(120)]
     public string Model { get; set; } = string.Empty;
 
-    [StringLength(255)]
-    public string? Type { get; set; }
+    [StringLength(120)]
+    public string? Supplier { get; set; }
 
-    [StringLength(255)]
-    public string? Manufacturer { get; set; }
+    [Required, StringLength(40)]
+    public string Status { get; set; } = AssetConstants.Statuses.Active;
 
-    [StringLength(255)]
-    public string? ManufacturerCountry { get; set; }
+    public DateTime? PurchaseDate { get; set; }
+    public decimal? PurchaseCost { get; set; }
+    public DateTime? WarrantyExpiryDate { get; set; }
 
-    public DateTime? ManufacturerDate { get; set; }
-
-    [StringLength(1000)]
-    public string? Description { get; set; }
-
-    [Required, StringLength(100)]
-    public string Kind { get; set; } = string.Empty;
-
-    [Required, StringLength(100)]
-    public string Category { get; set; } = string.Empty;
-
-    [Required, StringLength(100)]
-    public string RiskLevel { get; set; } = string.Empty;
-
-    [Required]
-    public DateTime PurchaseDate { get; set; }
-
-    [Required]
-    public DateTime InstallationDate { get; set; }
-
-    [Required]
-    public DateTime CommissionDate { get; set; }
-
-    [Required]
-    public int LifeSpan { get; set; } = 1;
-
-    [Required, StringLength(100)]
-    public string Status { get; set; } = string.Empty;
-
-    [Required]
-    public decimal PurchaseCost { get; set; }
-
-    [StringLength(255)]
-    public string? RegulatoryCertificateNumber { get; set; }
-
-    [StringLength(2000)]
-    public string? Note { get; set; }
-
-
-    // Navigation: Asset belong to one location at a time
-    public int? LocationEntityId { get; set; }
+    public int? LocationId { get; set; }
 
     [DeleteBehavior(DeleteBehavior.SetNull)]
-    public LocationEntity? LocationEntity { get; set; }
+    public LocationEntity? Location { get; set; }
 
-    public ICollection<ServiceTicketEntity> ServiceTicketEntities { get; set; } = [];
+    [StringLength(1000)]
+    public string? Notes { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAtUtc { get; set; }
+
+    public ICollection<ServiceTicketEntity> Tickets { get; set; } = [];
 }

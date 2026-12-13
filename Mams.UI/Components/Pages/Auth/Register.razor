@@ -1,0 +1,120 @@
+@page "/register"
+@inject IAuthService AuthService
+
+<PageTitle>Register Account — MAMS01</PageTitle>
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <div class="card shadow-sm p-4">
+                <div class="text-center mb-4">
+                    <i class="bi bi-person-plus text-primary display-6 d-block mb-2"></i>
+                    <h3 class="fw-bold text-primary mb-1">Create Account</h3>
+                    <p class="text-muted small mb-0">
+                        New registrations require administrator approval before signing in.
+                    </p>
+                </div>
+
+                @if (submittedSuccess)
+                {
+                    <div class="alert alert-success">
+                        <h5 class="alert-heading"><i class="bi bi-check-circle me-2"></i>Registration Submitted</h5>
+                        <p class="mb-2">
+                            Your account request for <strong>@model.Email</strong> is waiting for administrator approval.
+                        </p>
+                        <a href="/login" class="btn btn-primary btn-sm mt-2">Return to Sign In</a>
+                    </div>
+                }
+                else
+                {
+                    @if (!string.IsNullOrWhiteSpace(errorMessage))
+                    {
+                        <div class="alert alert-danger">@errorMessage</div>
+                    }
+
+                    <EditForm Model="model" OnValidSubmit="SubmitAsync">
+                        <DataAnnotationsValidator />
+
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Full Name</label>
+                                <InputText class="form-control" @bind-Value="model.FullName" placeholder="e.g., Dr. Sarah Ahmed" />
+                                <ValidationMessage For="@(() => model.FullName)" />
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Email Address</label>
+                                <InputText type="email" class="form-control" @bind-Value="model.Email" placeholder="name@hospital.local" />
+                                <ValidationMessage For="@(() => model.Email)" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Job Title</label>
+                                <InputText class="form-control" @bind-Value="model.JobTitle" placeholder="e.g., Biomedical Engineer" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Phone Number</label>
+                                <InputText class="form-control" @bind-Value="model.PhoneNumber" placeholder="Extension or mobile" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Password</label>
+                                <InputText type="password" class="form-control" @bind-Value="model.Password" />
+                                <ValidationMessage For="@(() => model.Password)" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Confirm Password</label>
+                                <InputText type="password" class="form-control" @bind-Value="model.ConfirmPassword" />
+                                <ValidationMessage For="@(() => model.ConfirmPassword)" />
+                            </div>
+
+                            <div class="col-12">
+                                <div class="form-text">
+                                    Password policy: at least 8 characters including uppercase, lowercase, and a number.
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-primary w-100" disabled="@isSubmitting">
+                                    @(isSubmitting ? "Submitting..." : "Submit Registration")
+                                </button>
+                            </div>
+                        </div>
+                    </EditForm>
+
+                    <div class="text-center border-top pt-3 mt-3 small">
+                        <span class="text-muted">Already approved?</span>
+                        <a href="/login" class="fw-semibold text-decoration-none ms-1">Sign in here</a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly RegisterRequestDto model = new();
+    private bool isSubmitting;
+    private bool submittedSuccess;
+    private string? errorMessage;
+
+    private async Task SubmitAsync()
+    {
+        errorMessage = null;
+        isSubmitting = true;
+        try
+        {
+            var (success, error) = await AuthService.RegisterAsync(model);
+            if (success)
+                submittedSuccess = true;
+            else
+                errorMessage = error ?? "Registration failed.";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

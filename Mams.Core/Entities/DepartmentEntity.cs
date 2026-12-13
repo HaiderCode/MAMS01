@@ -1,31 +1,31 @@
-﻿// DepartmentEntity.cs
-
-using Microsoft.EntityFrameworkCore;
-
 using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Mams.Core.Entities;
 
-[Index(nameof(Name), AllDescending = false, IsUnique = true)]
+[Index(nameof(Name), IsUnique = true)]
+[Index(nameof(Code), IsUnique = true)]
 public class DepartmentEntity
 {
     [Key]
     public int Id { get; set; }
 
-    [Required, StringLength(255)]
+    [Required, StringLength(150)]
     public string Name { get; set; } = string.Empty;
 
-    [StringLength(1000)]
+    [Required, StringLength(20)]
+    public string Code { get; set; } = string.Empty;
+
+    [StringLength(120)]
+    public string? RepresentativeName { get; set; }
+
+    [StringLength(40)]
+    public string? RepresentativePhone { get; set; }
+
+    [StringLength(500)]
     public string? Description { get; set; }
 
-    // Relation: a department has one representative
-    [Required]
-    public int DepartmentRepresentativeEntityId { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
-    [DeleteBehavior(DeleteBehavior.Restrict)]
-    public DepartmentRepresentativeEntity? DepartmentRepresentativeEntity { get; set; }
-
-
-    // Relation: a department can have multiple locations
-    public ICollection<LocationEntity> LocationEntities { get; set; } = [];
+    public ICollection<LocationEntity> Locations { get; set; } = [];
 }

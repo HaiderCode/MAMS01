@@ -1,151 +1,247 @@
-@* Home.razor *@
 @page "/"
-
+@using System.Net
 @using System.Net.NetworkInformation
 @using System.Net.Sockets
-
 @inject AuthenticationStateProvider AuthStateProvider
+@inject ITicketService TicketService
 @inject IConcurrentSessionService SessionService
-@inject IUserService UserService
+@inject IUserApprovalService UserApprovalService
 @inject IConfiguration Configuration
 @inject NavigationManager Nav
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Home — MAMS01</PageTitle>
 
-<div class="container-fluid mt-5">
-    <div class="row">
-        <div class="col-12">
-            @if (isLoading)
-            {
-                <h1 class="mb-3">Loading...</h1>
-                <p class="text-muted">Checking your authentication status, please wait.</p>
-            }
-            else if (isAuthenticated)
-            {
-                <h1 class="mb-3">Welcome, @fullName!</h1>
-                <p class="text-success">Medical Assets Management System</p>
-                <p class="text-muted">MAMS01 — Version 1.0.2</p>
-
-                <div class="mt-4 d-flex gap-2 flex-wrap">
-                    <a class="btn btn-primary" href="/user/dashboard">
-                        <i class="bi bi-speedometer2 me-2"></i>
-                        Open Dashboard
-                    </a>
-                </div>
-
-                <div class="card shadow-sm mt-4" style="max-width: 640px;">
-                    <div class="card-header bg-light">
-                        <h5 class="mb-0"><i class="bi bi-hdd-network me-2"></i>Multi-User LAN &amp; License Status</h5>
-                    </div>
-                    <div class="card-body">
-                        <div class="row g-3 mb-3">
-                            <div class="col-sm-6">
-                                <div class="p-3 border rounded bg-light">
-                                    <div class="small text-muted">Active Sessions</div>
-                                    <div class="fs-5 fw-bold">@SessionService.ActiveSessionCount / @SessionService.MaxConcurrentSessions</div>
-                                </div>
-                            </div>
-                            <div class="col-sm-6">
-                                <div class="p-3 border rounded bg-light">
-                                    <div class="small text-muted">Active Accounts</div>
-                                    <div class="fs-5 fw-bold">@(activeUsers.HasValue ? $"{activeUsers.Value} / {maxUsers}" : $"N/A / {maxUsers}")</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <div class="small text-muted mb-1">Local Network (LAN) Access URL(s)</div>
-                            @if (!enableLanAccess)
-                            {
-                                <span class="text-muted">LAN access is disabled (localhost only).</span>
-                            }
-                            else if (lanUrls.Count == 0)
-                            {
-                                <span class="text-muted">No active LAN IPv4 address detected.</span>
-                            }
-                            else
-                            {
-                                <ul class="list-unstyled mb-0">
-                                    @foreach (var url in lanUrls)
-                                    {
-                                        <li><code>@url</code></li>
-                                    }
-                                </ul>
-                            }
-                        </div>
-                    </div>
-                </div>
-            }
-            else
-            {
-                <h1 class="mb-3">Welcome, Guest</h1>
-                <p class="text-danger">You are not authorized. Please log in.</p>
-
-                <div class="mt-4">
-                    <a class="btn btn-primary" href="/login">
-                        <i class="bi bi-box-arrow-in-right me-2"></i>
-                        Login
-                    </a>
-                </div>
-            }
+<div class="container py-4">
+    @if (isLoading)
+    {
+        <div class="text-center py-5 text-muted">
+            <div class="spinner-border text-primary mb-2" role="status"></div>
+            <p>Loading workspace...</p>
         </div>
-    </div>
+    }
+    else if (!isAuthenticated)
+    {
+        <div class="card shadow-sm mx-auto mt-4" style="max-width: 720px;">
+            <div class="card-body p-5 text-center">
+                <div class="mb-3">
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+                        Open-Source Version 1 &bull; v1.1.0
+                    </span>
+                </div>
+                <i class="bi bi-hospital text-primary display-4 d-block mb-3"></i>
+                <h1 class="fw-bold text-dark mb-2">MAMS01</h1>
+                <p class="lead text-muted mb-4">
+                    Medical Assets Management System — simple, smart, local SQLite &amp; 5-user LAN workspace.
+                </p>
+
+                <div class="d-flex justify-content-center gap-3 flex-wrap">
+                    <a class="btn btn-primary btn-lg px-4" href="/login">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+                    </a>
+                    <a class="btn btn-outline-primary btn-lg px-4" href="/register">
+                        <i class="bi bi-person-plus me-2"></i>Register Account
+                    </a>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <div>
+                <h1 class="h3 fw-bold mb-1">Welcome, @fullName</h1>
+                <p class="text-muted mb-0">
+                    Medical Assets Management System &bull; MAMS01 v1.1.0
+                </p>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a class="btn btn-primary" href="/assets">
+                    <i class="bi bi-plus-circle me-1"></i>Register Asset
+                </a>
+                <a class="btn btn-outline-primary" href="/tickets">
+                    <i class="bi bi-ticket-perforated me-1"></i>Service Tickets
+                </a>
+                <a class="btn btn-outline-primary" href="/locations">
+                    <i class="bi bi-building me-1"></i>Locations
+                </a>
+                @if (canApproveUsers && stats.PendingApprovalsCount > 0)
+                {
+                    <a class="btn btn-warning" href="/users">
+                        <i class="bi bi-person-check me-1"></i>@stats.PendingApprovalsCount Pending Approval(s)
+                    </a>
+                }
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="/assets" class="text-decoration-none">
+                    <div class="card kpi-card shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="text-muted small text-uppercase fw-semibold">Medical Assets</div>
+                            <div class="display-6 fw-bold text-primary my-1">@stats.TotalAssets</div>
+                            <div class="small text-muted">
+                                @stats.ActiveAssets active &bull; @stats.MaintenanceAssets in maintenance
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="/tickets" class="text-decoration-none">
+                    <div class="card kpi-card shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="text-muted small text-uppercase fw-semibold">Open Tickets</div>
+                            <div class="display-6 fw-bold text-primary my-1">@stats.OpenTickets</div>
+                            <div class="small text-muted">
+                                @stats.CriticalOpenTickets critical &bull; @stats.ResolvedTickets resolved/closed
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="/locations" class="text-decoration-none">
+                    <div class="card kpi-card shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="text-muted small text-uppercase fw-semibold">Departments &amp; Rooms</div>
+                            <div class="display-6 fw-bold text-primary my-1">@stats.LocationsCount</div>
+                            <div class="small text-muted">
+                                Across @stats.DepartmentsCount department(s)
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="@(canApproveUsers ? "/users" : "/profile")" class="text-decoration-none">
+                    <div class="card kpi-card shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="text-muted small text-uppercase fw-semibold">Active Users</div>
+                            <div class="display-6 fw-bold text-primary my-1">@stats.ActiveUsersCount / @UserApprovalService.MaxActiveUsers</div>
+                            <div class="small text-muted">
+                                @stats.PendingApprovalsCount pending approval(s)
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 text-primary">
+                    <i class="bi bi-hdd-network me-2"></i>Multi-User LAN &amp; License Status
+                </h5>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                    SQLite WAL Mode
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <div class="p-3 bg-light rounded border">
+                            <div class="small text-muted">Active Concurrent Sessions</div>
+                            <div class="fs-4 fw-bold text-primary">
+                                @SessionService.ActiveSessionCount / @SessionService.MaxConcurrentSessions
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="p-3 bg-light rounded border">
+                            <div class="small text-muted">Active Licensed Accounts</div>
+                            <div class="fs-4 fw-bold text-primary">
+                                @stats.ActiveUsersCount / @UserApprovalService.MaxActiveUsers
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @if (lanAccessEnabled && lanUrls.Count > 0)
+                {
+                    <div class="small fw-semibold text-muted mb-1">
+                        Share any URL below with up to @SessionService.MaxConcurrentSessions users on your local network:
+                    </div>
+                    <ul class="list-group list-group-flush border rounded">
+                        @foreach (var url in lanUrls)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-white">
+                                <code>@url</code>
+                                <span class="badge bg-primary-subtle text-primary">LAN HTTP</span>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="small text-muted">
+                        Localhost-only mode is active (<code>EnableLanAccess = false</code>).
+                    </div>
+                }
+            </div>
+        </div>
+    }
 </div>
 
 @code {
     private bool isLoading = true;
-    private bool isAuthenticated = false;
+    private bool isAuthenticated;
+    private bool canApproveUsers;
     private string fullName = string.Empty;
-    private int? activeUsers;
-    private int maxUsers = MamsLimitsConstants.DefaultMaxActiveUsers;
-    private bool enableLanAccess = true;
-    private List<string> lanUrls = [];
+    private DashboardStatsDto stats = new();
+    private bool lanAccessEnabled = true;
+    private readonly List<string> lanUrls = [];
 
     protected override async Task OnInitializedAsync()
     {
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
         var user = authState.User;
-
-        isAuthenticated = user.Identity?.IsAuthenticated ?? false;
+        isAuthenticated = user.Identity?.IsAuthenticated == true;
 
         if (isAuthenticated)
         {
-            // Full name: prefer "name" claim, fallback to Identity.Name
-            fullName = user.FindFirst("name")?.Value ?? user.Identity?.Name ?? "Unknown";
-
-            var configuredMaxUsers = Configuration.GetValue<int?>("MamsSettings:MaxActiveUsers")
-                ?? MamsLimitsConstants.DefaultMaxActiveUsers;
-            maxUsers = Math.Clamp(configuredMaxUsers, 1, MamsLimitsConstants.DefaultMaxActiveUsers);
-            enableLanAccess = Configuration.GetValue<bool?>("MamsSettings:EnableLanAccess") ?? true;
-
-            try
-            {
-                activeUsers = await UserService.GetActiveUserCountAsync(user);
-            }
-            catch
-            {
-                activeUsers = null;
-            }
-
-            if (enableLanAccess)
-            {
-                var baseUri = new Uri(Nav.BaseUri);
-                var port = baseUri.Port > 0
-                    ? baseUri.Port
-                    : (Configuration.GetValue<int?>("MamsSettings:LanPort") ?? MamsLimitsConstants.DefaultLanPort);
-
-                lanUrls = NetworkInterface.GetAllNetworkInterfaces()
-                    .Where(ni => ni.OperationalStatus == OperationalStatus.Up
-                              && ni.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-                    .SelectMany(ni => ni.GetIPProperties().UnicastAddresses)
-                    .Where(ua => ua.Address.AddressFamily == AddressFamily.InterNetwork
-                              && !System.Net.IPAddress.IsLoopback(ua.Address))
-                    .Select(ua => $"{baseUri.Scheme}://{ua.Address}:{port}")
-                    .Distinct()
-                    .ToList();
-            }
+            fullName = user.Identity?.Name ?? "User";
+            canApproveUsers = user.IsInRole(RolesConstants.Admin) ||
+                              user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Users.Approve);
+            stats = await TicketService.GetDashboardStatsAsync();
+            LoadLanUrls();
         }
 
         isLoading = false;
+    }
+
+    private void LoadLanUrls()
+    {
+        lanAccessEnabled = Configuration.GetValue("MamsSettings:EnableLanAccess", true);
+        if (!lanAccessEnabled) return;
+
+        var port = new Uri(Nav.Uri).Port;
+        if (port <= 0)
+        {
+            port = Configuration.GetValue("MamsSettings:LanPort", MamsLimitsConstants.DefaultLanPort);
+        }
+
+        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (ni.OperationalStatus != OperationalStatus.Up ||
+                ni.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+            {
+                continue;
+            }
+
+            foreach (var ip in ni.GetIPProperties().UnicastAddresses)
+            {
+                if (ip.Address.AddressFamily == AddressFamily.InterNetwork &&
+                    !IPAddress.IsLoopback(ip.Address))
+                {
+                    var url = $"http://{ip.Address}:{port}";
+                    if (!lanUrls.Contains(url, StringComparer.OrdinalIgnoreCase))
+                        lanUrls.Add(url);
+                }
+            }
+        }
     }
 }

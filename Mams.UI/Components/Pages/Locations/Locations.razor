@@ -1,0 +1,435 @@
+@page "/locations"
+@attribute [Authorize(Policy = PermissionsConstants.Locations.View)]
+@inject AuthenticationStateProvider AuthStateProvider
+@inject ILocationService LocationService
+
+<PageTitle>Departments &amp; Locations — MAMS01</PageTitle>
+
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="bi bi-building text-primary me-2"></i>Departments &amp; Locations</h2>
+            <p class="text-muted mb-0">Organize hospital departments, representatives, buildings, floors, and rooms.</p>
+        </div>
+        @if (canManage)
+        {
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-primary" @onclick="() => OpenDeptModal()">
+                    <i class="bi bi-plus-circle me-1"></i>Add Department
+                </button>
+                <button class="btn btn-primary" @onclick="() => OpenLocationModal()" disabled="@(departments.Count == 0)">
+                    <i class="bi bi-geo-alt me-1"></i>Add Location
+                </button>
+            </div>
+        }
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(statusMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @statusMessage
+            <button type="button" class="btn-close" @onclick="() => statusMessage = null"></button>
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @errorMessage
+            <button type="button" class="btn-close" @onclick="() => errorMessage = null"></button>
+        </div>
+    }
+
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+            <button class="nav-link @(activeTab == "locations" ? "active fw-semibold" : "")"
+                    @onclick='() => activeTab = "locations"'>
+                Physical Locations (@locations.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(activeTab == "departments" ? "active fw-semibold" : "")"
+                    @onclick='() => activeTab = "departments"'>
+                Departments (@departments.Count)
+            </button>
+        </li>
+    </ul>
+
+    @if (activeTab == "locations")
+    {
+        <div class="card shadow-sm">
+            <div class="card-body border-bottom bg-white">
+                <div class="row g-2">
+                    <div class="col-md-5">
+                        <input class="form-control" placeholder="Search building, floor, room, or department..."
+                               @bind="locationSearch" @bind:event="oninput" />
+                    </div>
+                    <div class="col-md-4">
+                        <select class="form-select" @bind="filterDepartmentId">
+                            <option value="0">All Departments</option>
+                            @foreach (var d in departments)
+                            {
+                                <option value="@d.Id">@d.Name (@d.Code)</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Department</th>
+                            <th>Building</th>
+                            <th>Floor</th>
+                            <th>Room</th>
+                            <th>Assets</th>
+                            @if (canManage)
+                            {
+                                <th class="text-end">Actions</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!FilteredLocations.Any())
+                        {
+                            <tr>
+                                <td colspan="@(canManage ? 6 : 5)" class="text-center text-muted py-4">
+                                    No locations registered yet. Add a department first, then add rooms/locations.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var loc in FilteredLocations)
+                            {
+                                <tr>
+                                    <td>
+                                        <span class="fw-semibold">@loc.DepartmentName</span>
+                                        <span class="badge bg-primary-subtle text-primary ms-1">@loc.DepartmentCode</span>
+                                    </td>
+                                    <td>@loc.Building</td>
+                                    <td>@loc.Floor</td>
+                                    <td>@loc.Room</td>
+                                    <td><span class="badge bg-light text-dark border">@loc.AssetCount</span></td>
+                                    @if (canManage)
+                                    {
+                                        <td class="text-end">
+                                            <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenLocationModal(loc)">
+                                                Edit
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteLocationAsync(loc.Id)">
+                                                Delete
+                                            </button>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Department Name</th>
+                            <th>Representative</th>
+                            <th>Phone</th>
+                            <th>Locations</th>
+                            @if (canManage)
+                            {
+                                <th class="text-end">Actions</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (departments.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="@(canManage ? 6 : 5)" class="text-center text-muted py-4">
+                                    No departments registered yet.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var dept in departments)
+                            {
+                                <tr>
+                                    <td><span class="badge bg-primary">@dept.Code</span></td>
+                                    <td>
+                                        <div class="fw-semibold">@dept.Name</div>
+                                        @if (!string.IsNullOrWhiteSpace(dept.Description))
+                                        {
+                                            <div class="small text-muted">@dept.Description</div>
+                                        }
+                                    </td>
+                                    <td>@(dept.RepresentativeName ?? "—")</td>
+                                    <td>@(dept.RepresentativePhone ?? "—")</td>
+                                    <td><span class="badge bg-light text-dark border">@dept.LocationCount</span></td>
+                                    @if (canManage)
+                                    {
+                                        <td class="text-end">
+                                            <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenDeptModal(dept)">
+                                                Edit
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteDepartmentAsync(dept.Id)">
+                                                Delete
+                                            </button>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+@if (showDeptModal)
+{
+    <div class="modal fade show d-block modal-backdrop-custom" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow">
+                <EditForm Model="deptForm" OnValidSubmit="SaveDepartmentAsync">
+                    <DataAnnotationsValidator />
+                    <div class="modal-header">
+                        <h5 class="modal-title">@(deptForm.Id == 0 ? "Add Department" : "Edit Department")</h5>
+                        <button type="button" class="btn-close" @onclick="() => showDeptModal = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <label class="form-label fw-semibold">Department Name</label>
+                                <InputText class="form-control" @bind-Value="deptForm.Name" placeholder="e.g., Intensive Care Unit" />
+                                <ValidationMessage For="@(() => deptForm.Name)" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Code</label>
+                                <InputText class="form-control" @bind-Value="deptForm.Code" placeholder="e.g., ICU" />
+                                <ValidationMessage For="@(() => deptForm.Code)" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Representative Name</label>
+                                <InputText class="form-control" @bind-Value="deptForm.RepresentativeName" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Representative Phone</label>
+                                <InputText class="form-control" @bind-Value="deptForm.RepresentativePhone" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Description</label>
+                                <InputTextArea class="form-control" rows="2" @bind-Value="deptForm.Description" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="() => showDeptModal = false">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Department</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@if (showLocationModal)
+{
+    <div class="modal fade show d-block modal-backdrop-custom" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow">
+                <EditForm Model="locationForm" OnValidSubmit="SaveLocationAsync">
+                    <DataAnnotationsValidator />
+                    <div class="modal-header">
+                        <h5 class="modal-title">@(locationForm.Id == 0 ? "Add Physical Location" : "Edit Physical Location")</h5>
+                        <button type="button" class="btn-close" @onclick="() => showLocationModal = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Department</label>
+                                <InputSelect class="form-select" @bind-Value="locationForm.DepartmentId">
+                                    <option value="0">-- Select Department --</option>
+                                    @foreach (var d in departments)
+                                    {
+                                        <option value="@d.Id">@d.Name (@d.Code)</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="@(() => locationForm.DepartmentId)" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Building</label>
+                                <InputText class="form-control" @bind-Value="locationForm.Building" placeholder="Main" />
+                                <ValidationMessage For="@(() => locationForm.Building)" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Floor</label>
+                                <InputText class="form-control" @bind-Value="locationForm.Floor" placeholder="2" />
+                                <ValidationMessage For="@(() => locationForm.Floor)" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Room</label>
+                                <InputText class="form-control" @bind-Value="locationForm.Room" placeholder="204" />
+                                <ValidationMessage For="@(() => locationForm.Room)" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Notes</label>
+                                <InputText class="form-control" @bind-Value="locationForm.Notes" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="() => showLocationModal = false">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Location</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<DepartmentDto> departments = [];
+    private List<LocationDto> locations = [];
+    private string activeTab = "locations";
+    private string locationSearch = string.Empty;
+    private int filterDepartmentId;
+    private bool canManage;
+    private string? statusMessage;
+    private string? errorMessage;
+
+    private bool showDeptModal;
+    private DepartmentFormDto deptForm = new();
+
+    private bool showLocationModal;
+    private LocationFormDto locationForm = new();
+
+    private IEnumerable<LocationDto> FilteredLocations => locations.Where(l =>
+        (filterDepartmentId == 0 || l.DepartmentId == filterDepartmentId) &&
+        (string.IsNullOrWhiteSpace(locationSearch) ||
+         l.Building.Contains(locationSearch, StringComparison.OrdinalIgnoreCase) ||
+         l.Floor.Contains(locationSearch, StringComparison.OrdinalIgnoreCase) ||
+         l.Room.Contains(locationSearch, StringComparison.OrdinalIgnoreCase) ||
+         l.DepartmentName.Contains(locationSearch, StringComparison.OrdinalIgnoreCase) ||
+         l.DepartmentCode.Contains(locationSearch, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        canManage = user.IsInRole(RolesConstants.Admin) ||
+                    user.HasClaim(ClaimTypesConstants.Permission, PermissionsConstants.Locations.Manage);
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        departments = await LocationService.GetDepartmentsAsync();
+        locations = await LocationService.GetLocationsAsync();
+    }
+
+    private void OpenDeptModal(DepartmentDto? existing = null)
+    {
+        deptForm = existing is null
+            ? new DepartmentFormDto()
+            : new DepartmentFormDto
+            {
+                Id = existing.Id,
+                Name = existing.Name,
+                Code = existing.Code,
+                RepresentativeName = existing.RepresentativeName,
+                RepresentativePhone = existing.RepresentativePhone,
+                Description = existing.Description
+            };
+        showDeptModal = true;
+    }
+
+    private async Task SaveDepartmentAsync()
+    {
+        statusMessage = errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await LocationService.SaveDepartmentAsync(user, deptForm);
+        if (ok)
+        {
+            showDeptModal = false;
+            statusMessage = "Department saved.";
+            await LoadDataAsync();
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+
+    private async Task DeleteDepartmentAsync(int id)
+    {
+        statusMessage = errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await LocationService.DeleteDepartmentAsync(user, id);
+        if (ok)
+        {
+            statusMessage = "Department deleted.";
+            await LoadDataAsync();
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+
+    private void OpenLocationModal(LocationDto? existing = null)
+    {
+        locationForm = existing is null
+            ? new LocationFormDto { DepartmentId = departments.FirstOrDefault()?.Id ?? 0 }
+            : new LocationFormDto
+            {
+                Id = existing.Id,
+                DepartmentId = existing.DepartmentId,
+                Building = existing.Building,
+                Floor = existing.Floor,
+                Room = existing.Room,
+                Notes = existing.Notes
+            };
+        showLocationModal = true;
+    }
+
+    private async Task SaveLocationAsync()
+    {
+        statusMessage = errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await LocationService.SaveLocationAsync(user, locationForm);
+        if (ok)
+        {
+            showLocationModal = false;
+            statusMessage = "Location saved.";
+            await LoadDataAsync();
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+
+    private async Task DeleteLocationAsync(int id)
+    {
+        statusMessage = errorMessage = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await LocationService.DeleteLocationAsync(user, id);
+        if (ok)
+        {
+            statusMessage = "Location deleted.";
+            await LoadDataAsync();
+        }
+        else
+        {
+            errorMessage = err;
+        }
+    }
+}

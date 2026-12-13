@@ -1,42 +1,31 @@
-﻿// LocationEntity.cs
-
-using Microsoft.EntityFrameworkCore;
-
 using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Mams.Core.Entities;
 
-/// <summary>
-/// Represents a physical location in the hospital/building.
-/// </summary>
-[Index(nameof(Building), nameof(Wing), nameof(Block), nameof(Floor), nameof(Room), IsUnique = true)]
+[Index(nameof(DepartmentId), nameof(Building), nameof(Floor), nameof(Room), IsUnique = true)]
 public class LocationEntity
 {
     [Key]
     public int Id { get; set; }
 
-    [Required, StringLength(255)]
+    [Required]
+    public int DepartmentId { get; set; }
+
+    [DeleteBehavior(DeleteBehavior.Restrict)]
+    public DepartmentEntity? Department { get; set; }
+
+    [Required, StringLength(100)]
     public string Building { get; set; } = string.Empty;
-
-    [StringLength(25)]
-    public string? Wing { get; set; }
-
-    [StringLength(25)]
-    public string? Block { get; set; }
 
     [Required, StringLength(50)]
     public string Floor { get; set; } = string.Empty;
 
-    [Required, StringLength(255)]
+    [Required, StringLength(100)]
     public string Room { get; set; } = string.Empty;
 
-    // Relation: a location can have one department
-    public int? DepartmentEntityId { get; set; }
+    [StringLength(300)]
+    public string? Notes { get; set; }
 
-    [DeleteBehavior(DeleteBehavior.SetNull)]
-    public DepartmentEntity? DepartmentEntity { get; set; }
-
-
-    // Relation: a location can have many medical assets
-    public ICollection<MedicalAssetEntity> MedicalAssetEntities { get; set; } = [];
+    public ICollection<MedicalAssetEntity> Assets { get; set; } = [];
 }

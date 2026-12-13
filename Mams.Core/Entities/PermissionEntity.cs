@@ -1,26 +1,19 @@
-// PermissionEntity.cs
-
-using Microsoft.EntityFrameworkCore;
-
 using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Mams.Core.Entities;
 
-/// <summary>
-/// Represents a granular permission (e.g., Users.Approve, Documents.Upload).
-/// Permissions can be assigned directly to users or via roles.
-/// </summary>
-[Index(nameof(PermissionName), IsUnique = true)]
+[Index(nameof(Name), IsUnique = true)]
 public class PermissionEntity
 {
     [Key]
     public int Id { get; set; }
 
-    [Required, MaxLength(50)]
-    public string PermissionName { get; set; } = string.Empty;
+    [Required, StringLength(100)]
+    public string Name { get; set; } = string.Empty;
 
-    // Navigation properties
-    public ICollection<RolePermissionEntity> RolePermissionEntities { get; set; } = [];
+    [StringLength(250)]
+    public string? Description { get; set; }
 
-    public ICollection<UserPermissionEntity> UserPermissionEntities { get; set; } = [];
+    public ICollection<RolePermissionEntity> RolePermissions { get; set; } = [];
 }

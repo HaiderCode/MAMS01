@@ -1,19 +1,15 @@
-﻿// ILocationService.cs
-
+using System.Security.Claims;
 using Mams.Core.Dtos;
 
-using System.Security.Claims;
-
 namespace Mams.Service.Interfaces;
-/// <summary>
-/// Contract for Location business logic.
-/// </summary>
+
 public interface ILocationService
 {
-    Task<LocationReadDto> GetLocationByIdAsync(ClaimsPrincipal user, int id, CancellationToken cancellationToken = default);
-    Task<List<LocationReadDto>> GetAllLocationsAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default);
-    Task<List<LocationReadDto>> GetAllLocationsByDepartmentIdAsync(ClaimsPrincipal user,int departmentId, CancellationToken cancellationToken = default);
-    Task<LocationReadDto> CreateLocationAsync(ClaimsPrincipal user, LocationCreateDto newDto, CancellationToken cancellationToken = default);
-    Task<LocationReadDto> UpdateLocationAsync(ClaimsPrincipal user, LocationUpdateDto updatedDto, CancellationToken cancellationToken = default);
-    Task<bool> DeleteLocationAsync(ClaimsPrincipal user, int id, CancellationToken cancellationToken = default);
+    Task<List<DepartmentDto>> GetDepartmentsAsync(CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> SaveDepartmentAsync(ClaimsPrincipal user, DepartmentFormDto dto, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> DeleteDepartmentAsync(ClaimsPrincipal user, int departmentId, CancellationToken ct = default);
+
+    Task<List<LocationDto>> GetLocationsAsync(int? departmentId = null, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> SaveLocationAsync(ClaimsPrincipal user, LocationFormDto dto, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> DeleteLocationAsync(ClaimsPrincipal user, int locationId, CancellationToken ct = default);
 }

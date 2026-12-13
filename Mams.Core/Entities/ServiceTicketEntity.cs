@@ -1,59 +1,56 @@
-﻿// ServiceTicketEntity.cs
-
-using Microsoft.EntityFrameworkCore;
-
 using System.ComponentModel.DataAnnotations;
+using Mams.Core.Constants;
+using Microsoft.EntityFrameworkCore;
 
 namespace Mams.Core.Entities;
 
+[Index(nameof(TicketNumber), IsUnique = true)]
 public class ServiceTicketEntity
 {
     [Key]
     public int Id { get; set; }
 
-    [Required, StringLength(100)]
+    [Required, StringLength(40)]
+    public string TicketNumber { get; set; } = string.Empty;
+
+    [Required, StringLength(150)]
     public string Title { get; set; } = string.Empty;
 
-    [Required, StringLength(100)]
-    public string Type { get; set; } = string.Empty;
+    [Required, StringLength(60)]
+    public string Category { get; set; } = TicketConstants.Categories.CorrectiveRepair;
 
-    [StringLength(500)]
+    [Required, StringLength(30)]
+    public string Priority { get; set; } = TicketConstants.Priorities.Medium;
+
+    [Required, StringLength(30)]
+    public string Status { get; set; } = TicketConstants.Statuses.New;
+
+    [StringLength(1500)]
     public string? Description { get; set; }
 
-    [Required, StringLength(100)]
-    public string Stage { get; set; } = string.Empty;
-
-    public DateTime CreatedAt { get; set; }
-    public DateTime? LastUpdatedAt { get; set; }
-
-    public DateTime? AssignedDate { get; set; }
-    public DateTime? DueDate { get; set; }
-    public DateTime? ExpirationDate { get; set; }
-   
-    public DateTime? ResolvedAt { get; set; }
-
-    [StringLength(500)]
+    [StringLength(1500)]
     public string? ResolutionNotes { get; set; }
-
-
-    // Navigation properties
-
-    [Required]
-    public int CreatedUserId { get; set; }
-    [DeleteBehavior(DeleteBehavior.Restrict)]
-    public UserEntity? CreatedUser { get; set; }
-
-    public int? AssignedUserOneId { get; set; }
-    [DeleteBehavior(DeleteBehavior.SetNull)]
-    public UserEntity? AssignedUserOne { get; set; }
-
-    public int? AssignedUserTwoId { get; set; }
-    [DeleteBehavior(DeleteBehavior.SetNull)]
-    public UserEntity? AssignedUserTwo { get; set; }
-
 
     [Required]
     public int MedicalAssetId { get; set; }
+
     [DeleteBehavior(DeleteBehavior.Restrict)]
     public MedicalAssetEntity? MedicalAsset { get; set; }
+
+    [Required]
+    public int ReportedByUserId { get; set; }
+
+    [DeleteBehavior(DeleteBehavior.Restrict)]
+    public UserEntity? ReportedByUser { get; set; }
+
+    public int? AssignedToUserId { get; set; }
+
+    [DeleteBehavior(DeleteBehavior.SetNull)]
+    public UserEntity? AssignedToUser { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? DueDate { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public DateTime? ResolvedAtUtc { get; set; }
+    public DateTime? ClosedAtUtc { get; set; }
 }
